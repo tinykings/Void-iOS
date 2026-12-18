@@ -36,6 +36,16 @@ struct ContentView: View {
                         // Borrow at most 12 points from the bottom safe area, but
                         // never the last 20 points reserved for the home indicator.
                         .padding(.bottom, -min(12, max(0, geometry.safeAreaInsets.bottom - 20)))
+                        .frame(maxWidth: .infinity)
+                        .background {
+                            LinearGradient(
+                                colors: [.clear, .black.opacity(0.32), .black.opacity(0.6)],
+                                startPoint: .top, endPoint: .bottom
+                            )
+                            .padding(.top, -32)
+                            .padding(.bottom, -geometry.safeAreaInsets.bottom)
+                            .allowsHitTesting(false)
+                        }
                 }
                 // The floating label over the footer names the view; the title only labels
                 // the back button on pushed screens.
