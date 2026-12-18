@@ -39,10 +39,14 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity)
                         .background {
                             LinearGradient(
-                                colors: [.clear, .black.opacity(0.32), .black.opacity(0.6)],
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black.opacity(0.7), location: 0.45),
+                                    .init(color: .black.opacity(0.95), location: 1)
+                                ],
                                 startPoint: .top, endPoint: .bottom
                             )
-                            .padding(.top, -32)
+                            .padding(.top, -64)
                             .padding(.bottom, -geometry.safeAreaInsets.bottom)
                             .allowsHitTesting(false)
                         }
