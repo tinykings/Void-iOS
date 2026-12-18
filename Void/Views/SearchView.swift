@@ -10,7 +10,6 @@ struct SearchView: View {
     @State private var trending: [Media] = []
     @State private var loading = false
     @State private var message: String?
-    @Environment(\.dismiss) private var dismiss
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var shown: [Media] { (trimmed.isEmpty ? trending : results).filter { store.enabledTypes.contains($0.mediaType) } }
@@ -21,9 +20,6 @@ struct SearchView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if trimmed.isEmpty && !shown.isEmpty {
                         Text("TRENDING THIS WEEK").font(.voidLabel).tracking(1.3).foregroundStyle(Color.voidSilver)
-                        if shown.contains(where: { daysUntilRelease($0) != nil }) {
-                            Text("Amber posters aren't out yet.").font(.caption).foregroundStyle(Color.voidSilver)
-                        }
                     }
                     if let message {
                         Text(message).font(.subheadline).foregroundStyle(Color.voidSilver)
@@ -39,16 +35,15 @@ struct SearchView: View {
                 .padding(.bottom, 24)
             }
             .navigationTitle("Search")
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Movies, shows and games")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: store.enabledTypes.contains(.game) ? "Movies, shows and games" : "Movies and shows")
             .autocorrectionDisabled()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
             .voidRoutes()
             .voidScreen()
             .task(id: trimmed) { await search(trimmed) }
             .task { await loadTrending() }
         }
+        .presentationDragIndicator(.visible)
     }
 
     // Days until a trending title comes out, if it isn't out yet. Not for search results.
