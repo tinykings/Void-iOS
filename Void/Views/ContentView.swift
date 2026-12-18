@@ -15,30 +15,35 @@ struct ContentView: View {
     enum Special { case stream, deals, recommendations }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch special {
-                case .recommendations: RecommendationsView()
-                case .stream: StreamView()
-                case .deals: DealsView()
-                case nil: LibraryView(list: favoritesOnly ? .history : list, filter: filter, favoritesOnly: favoritesOnly)
+        GeometryReader { geometry in
+            NavigationStack {
+                Group {
+                    switch special {
+                    case .recommendations: RecommendationsView()
+                    case .stream: StreamView()
+                    case .deals: DealsView()
+                    case nil: LibraryView(list: favoritesOnly ? .history : list, filter: filter, favoritesOnly: favoritesOnly)
+                    }
                 }
+                .safeAreaInset(edge: .bottom) {
+                    LibraryFooter(list: $list, filter: $filter, favoritesOnly: $favoritesOnly,
+                                  special: $special, showSearch: $showSearch,
+                                  showSettings: $showSettings, enabledTypes: store.enabledTypes,
+                                  selection: .init(list: list, filter: filter,
+                                                   favoritesOnly: favoritesOnly, special: special,
+                                                   showSearch: showSearch, showSettings: showSettings))
+                        .equatable()
+                        // Borrow at most 12 points from the bottom safe area, but
+                        // never the last 20 points reserved for the home indicator.
+                        .padding(.bottom, -min(12, max(0, geometry.safeAreaInsets.bottom - 20)))
+                }
+                // The floating label over the footer names the view; the title only labels
+                // the back button on pushed screens.
+                .toolbar(.hidden, for: .navigationBar)
+                .voidRoutes()
+                .voidScreen()
+                .environment(\.openDetails, OpenDetailsAction { details = $0 })
             }
-            .safeAreaInset(edge: .bottom) {
-                LibraryFooter(list: $list, filter: $filter, favoritesOnly: $favoritesOnly,
-                              special: $special, showSearch: $showSearch,
-                              showSettings: $showSettings, enabledTypes: store.enabledTypes,
-                              selection: .init(list: list, filter: filter,
-                                               favoritesOnly: favoritesOnly, special: special,
-                                               showSearch: showSearch, showSettings: showSettings))
-                    .equatable()
-            }
-            // The floating label over the footer names the view; the title only labels
-            // the back button on pushed screens.
-            .toolbar(.hidden, for: .navigationBar)
-            .voidRoutes()
-            .voidScreen()
-            .environment(\.openDetails, OpenDetailsAction { details = $0 })
         }
         // Details come up as a card you drag down to dismiss; cast, seasons and other
         // titles push inside it.
@@ -121,40 +126,71 @@ private struct LibraryFooter: View, Equatable {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text(status.uppercased())
-                .font(.voidReadout)
-                .foregroundStyle(Color.voidCyan)
-                .padding(.horizontal, 14).padding(.vertical, 6)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(Color.voidCyan.opacity(0.2)))
-                .accessibilityHidden(true)
-
-            HStack(spacing: 8) {
-                filterButton
-                listSwitch
-                Button { showSearch = true } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .medium))
-                        .frame(width: 48, height: 48)
-                        .foregroundStyle(Color.voidSilver)
-                        .contentShape(Circle())
+        Group {
+            if #available(iOS 26.0, *) {
+                // Keep the label and controls as distinct, coordinated glass surfaces.
+                GlassEffectContainer(spacing: 10) {
+                    footerContent
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Search")
+            } else {
+                footerContent
             }
-            .padding(8)
-            .background {
-                RoundedRectangle(cornerRadius: 28)
-                    .fill(.ultraThinMaterial)
-                    .overlay(RoundedRectangle(cornerRadius: 28).fill(Color.voidBackground.opacity(0.6)))
-            }
-            .overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.voidBorder))
-            .shadow(color: .voidShadow, radius: 20, y: 8)
-            .frame(maxWidth: 384)
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, 4)
+    }
+
+    private var footerContent: some View {
+        VStack(spacing: 10) {
+            statusLabel
+            controls
+                .frame(maxWidth: 384)
+        }
+    }
+
+    @ViewBuilder private var statusLabel: some View {
+        let label = Text(status.uppercased())
+            .font(.voidReadout)
+            .foregroundStyle(Color.voidCyan)
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            .accessibilityHidden(true)
+
+        if #available(iOS 26.0, *) {
+            label.glassEffect(.regular, in: Capsule())
+        } else {
+            label
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(Color.voidCyan.opacity(0.2)))
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
+        let bar = HStack(spacing: 8) {
+            filterButton
+            listSwitch
+            Button { showSearch = true } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 18, weight: .medium))
+                    .frame(width: 48, height: 48)
+                    .foregroundStyle(Color.voidSilver)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search")
+        }
+        .padding(8)
+
+        if #available(iOS 26.0, *) {
+            bar.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28))
+        } else {
+            bar
+                .background {
+                    RoundedRectangle(cornerRadius: 28)
+                        .fill(.ultraThinMaterial)
+                        .overlay(RoundedRectangle(cornerRadius: 28).fill(Color.voidBackground.opacity(0.6)))
+                }
+                .overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.voidBorder))
+                .shadow(color: .voidShadow, radius: 20, y: 8)
+        }
     }
 
     private var filterIcon: String {
