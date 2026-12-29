@@ -15,59 +15,45 @@ struct ContentView: View {
     enum Special { case stream, deals, recommendations }
 
     var body: some View {
-        GeometryReader { geometry in
-            NavigationStack {
-                Group {
-                    switch special {
-                    case .recommendations: RecommendationsView()
-                    case .stream: StreamView()
-                    case .deals: DealsView()
-                    case nil: LibraryView(list: favoritesOnly ? .history : list, filter: filter, favoritesOnly: favoritesOnly)
+        MediaBrowser(selection: $details) { geometry in
+            Group {
+                switch special {
+                case .recommendations: RecommendationsView()
+                case .stream: StreamView()
+                case .deals: DealsView()
+                case nil: LibraryView(list: favoritesOnly ? .history : list, filter: filter, favoritesOnly: favoritesOnly)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                LibraryFooter(list: $list, filter: $filter, favoritesOnly: $favoritesOnly,
+                              special: $special, showSearch: $showSearch,
+                              showSettings: $showSettings, enabledTypes: store.enabledTypes,
+                              selection: .init(list: list, filter: filter,
+                                               favoritesOnly: favoritesOnly, special: special,
+                                               showSearch: showSearch, showSettings: showSettings))
+                    .equatable()
+                    // Borrow at most 12 points from the bottom safe area, but
+                    // never the last 20 points reserved for the home indicator.
+                    .padding(.bottom, -min(12, max(0, geometry.safeAreaInsets.bottom - 20)))
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0),
+                                .init(color: .black.opacity(0.7), location: 0.45),
+                                .init(color: .black.opacity(0.95), location: 1)
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .padding(.top, -64)
+                        .padding(.bottom, -geometry.safeAreaInsets.bottom)
+                        .allowsHitTesting(false)
                     }
-                }
-                .safeAreaInset(edge: .bottom) {
-                    LibraryFooter(list: $list, filter: $filter, favoritesOnly: $favoritesOnly,
-                                  special: $special, showSearch: $showSearch,
-                                  showSettings: $showSettings, enabledTypes: store.enabledTypes,
-                                  selection: .init(list: list, filter: filter,
-                                                   favoritesOnly: favoritesOnly, special: special,
-                                                   showSearch: showSearch, showSettings: showSettings))
-                        .equatable()
-                        // Borrow at most 12 points from the bottom safe area, but
-                        // never the last 20 points reserved for the home indicator.
-                        .padding(.bottom, -min(12, max(0, geometry.safeAreaInsets.bottom - 20)))
-                        .frame(maxWidth: .infinity)
-                        .background {
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0),
-                                    .init(color: .black.opacity(0.7), location: 0.45),
-                                    .init(color: .black.opacity(0.95), location: 1)
-                                ],
-                                startPoint: .top, endPoint: .bottom
-                            )
-                            .padding(.top, -64)
-                            .padding(.bottom, -geometry.safeAreaInsets.bottom)
-                            .allowsHitTesting(false)
-                        }
-                }
-                // The floating label over the footer names the view; the title only labels
-                // the back button on pushed screens.
-                .toolbar(.hidden, for: .navigationBar)
-                .voidRoutes()
-                .voidScreen()
-                .environment(\.openDetails, OpenDetailsAction { details = $0 })
             }
-        }
-        // Details come up as a card you drag down to dismiss; cast, seasons and other
-        // titles push inside it.
-        .sheet(item: $details) { media in
-            NavigationStack {
-                DetailsView(seed: media)
-                    .toolbar(.hidden, for: .navigationBar)
-                    .voidRoutes()
-            }
-            .presentationDragIndicator(.visible)
+            // The floating label over the footer names the view; the title only labels
+            // the back button on pushed screens.
+            .toolbar(.hidden, for: .navigationBar)
+            .voidScreen()
         }
         .sheet(isPresented: $showSearch) { SearchView() }
         .sheet(isPresented: $showSettings) { SettingsView() }

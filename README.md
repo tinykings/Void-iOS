@@ -5,6 +5,9 @@ An iPhone app with a companion website, synced through your private iCloud.
 
 - **Playlist and History.** Add anything to your Playlist; mark it played and it moves to
   History. Favorites live in History.
+- **iPhone Duo.** Open a title to see its details beside the library or search results
+  when space allows. Close the detail pane to return to the full grid. Folding the
+  phone keeps the selected title open.
 - **Returning shows.** A show in History whose next episode airs within a week moves back
   to the Playlist on its own, once per episode, and stays until you mark it played.
 - **Stream.** Which US subscription services carry what's on your Playlist, the services
@@ -30,7 +33,7 @@ An iPhone app with a companion website, synced through your private iCloud.
 
 ## Build
 
-Open `Void.xcodeproj` in Xcode (iOS 17+). The target uses team `7F4K5N55BN`,
+Open `Void.xcodeproj` in Xcode 27.1 or later (iOS 17+). The target uses team `7F4K5N55BN`,
 bundle ID `com.tinykings.void` and container `iCloud.com.tinykings.void`. Debug builds use
 the CloudKit Development environment, Release builds Production (`VOID_CLOUDKIT_ENVIRONMENT`).
 The Worker's address is `VOID_API_BASE_URL` in the target's build settings.

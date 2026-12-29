@@ -5,6 +5,7 @@ import SwiftUI
 // month mixed in (LibraryRules.mixTrending), as on the website's Trending tab.
 struct SearchView: View {
     @EnvironmentObject private var store: LibraryStore
+    @State private var selection: Media?
     @State private var query = ""
     @State private var results: [Media] = []
     @State private var trending: [Media] = []
@@ -15,7 +16,7 @@ struct SearchView: View {
     private var shown: [Media] { (trimmed.isEmpty ? trending : results).filter { store.enabledTypes.contains($0.mediaType) } }
 
     var body: some View {
-        NavigationStack {
+        MediaBrowser(selection: $selection, pushWhenCompact: true) { _ in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if trimmed.isEmpty && !shown.isEmpty {
@@ -38,7 +39,6 @@ struct SearchView: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: store.enabledTypes.contains(.game) ? "Movies, shows and games" : "Movies and shows")
             .autocorrectionDisabled()
-            .voidRoutes()
             .voidScreen()
             .task(id: trimmed) { await search(trimmed) }
             .task { await loadTrending() }

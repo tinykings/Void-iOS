@@ -46,9 +46,78 @@ enum Route: Hashable {
     case season(showID: Int, showTitle: String, season: SeasonSummary)
 }
 
-// Opens a title's details as a card over the main screen. Set only on the main screen;
-// inside a card (or Search) it's nil and links push within that card instead.
+// Keep the browsing stack in place as the Duo opens, closes or enters Split View.
+struct MediaBrowser<Content: View>: View {
+    @Binding var selection: Media?
+    var pushWhenCompact = false
+    @ViewBuilder let content: (GeometryProxy) -> Content
+    @State private var path: [Route] = []
+
+    var body: some View {
+        GeometryReader { geometry in
+            // Leave room for two poster columns and the details action row.
+            let gap = dividerWidth(in: geometry)
+            let paneWidth = (geometry.size.width - gap) / 2
+            let wide = paneWidth >= 320
+            let compactSelection = Binding<Media?>(
+                get: { wide ? nil : selection },
+                set: { if !wide { selection = $0 } }
+            )
+            HStack(spacing: 0) {
+                NavigationStack {
+                    content(geometry)
+                        .environment(\.openDetails, OpenDetailsAction(selected: wide ? selection?.key : nil) { selection = $0 })
+                        .navigationDestination(item: pushWhenCompact ? compactSelection : .constant(nil)) {
+                            DetailsView(seed: $0)
+                        }
+                        .voidRoutes()
+                }
+                if wide, let selection {
+                    Color.voidBorder.frame(width: gap)
+                    detailStack(selection, inline: true)
+                        .frame(width: paneWidth)
+                }
+            }
+            .sheet(item: pushWhenCompact ? .constant(nil) : compactSelection) { media in
+                detailStack(media, inline: false)
+                    .presentationDragIndicator(.visible)
+            }
+        }
+        .onChange(of: selection?.key) { path = [] }
+    }
+
+    // A partially folded display can reserve a strip along the center of the window.
+    private func dividerWidth(in geometry: GeometryProxy) -> CGFloat {
+        if #available(iOS 27.1, *),
+           let division = geometry.reservedRegions(kind: .division).first(where: {
+               $0.frame.height > $0.frame.width && $0.frame.minX <= geometry.size.width / 2
+                   && $0.frame.maxX >= geometry.size.width / 2
+           }) {
+            return max(1, division.frame.width)
+        }
+        return 1
+    }
+
+    private func detailStack(_ media: Media, inline: Bool) -> some View {
+        NavigationStack(path: $path) {
+            DetailsView(seed: media)
+                .id(media.key)
+                .toolbar(inline ? .visible : .hidden, for: .navigationBar)
+                .toolbar {
+                    if inline {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Close details", systemImage: "xmark") { selection = nil }
+                        }
+                    }
+                }
+                .voidRoutes()
+        }
+    }
+}
+
+// Browsing surfaces own the selection. Links deeper in details push on its stack.
 struct OpenDetailsAction {
+    let selected: MediaKey?
     let open: (Media) -> Void
     func callAsFunction(_ media: Media) { open(media) }
 }
@@ -64,7 +133,7 @@ extension EnvironmentValues {
     }
 }
 
-// A link to a title's details: a card on the main screen, a push everywhere else.
+// Route a title through the nearest browser or navigation stack.
 struct MediaLink<Label: View>: View {
     let media: Media
     @ViewBuilder let label: () -> Label
@@ -72,8 +141,18 @@ struct MediaLink<Label: View>: View {
 
     var body: some View {
         if let openDetails {
+            let selected = openDetails.selected == media.key
             Button { openDetails(media) } label: { label().contentShape(Rectangle()) }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .overlay {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 13)
+                            .stroke(Color.voidCyan, lineWidth: 2)
+                            .padding(-3)
+                            .allowsHitTesting(false)
+                    }
+                }
         } else {
             NavigationLink(value: Route.media(media), label: label)
         }
