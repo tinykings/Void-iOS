@@ -1,6 +1,6 @@
 import SwiftUI
 
-// One screen with a floating footer, like the webapp: a filter menu (type, Favorites,
+// One screen with adaptive controls, like the webapp: a filter menu (type, Favorites,
 // Recommendations, Stream, Deals, Settings), a History/Playlist switch and Search.
 struct ContentView: View {
     @EnvironmentObject private var store: LibraryStore
@@ -17,9 +17,6 @@ struct ContentView: View {
 
     var body: some View {
         MediaBrowser(selection: $details) { geometry in
-            // Only the full-width library can use the space below Duo's status bar.
-            let extendGrid = hasHinge && special == nil && details == nil
-                && geometry.size.width >= 640 && geometry.safeAreaInsets.trailing > 0
             Group {
                 switch special {
                 case .recommendations: RecommendationsView()
@@ -27,42 +24,47 @@ struct ContentView: View {
                 case .deals: DealsView()
                 case nil:
                     LibraryView(list: favoritesOnly ? .history : list, filter: filter,
-                                favoritesOnly: favoritesOnly,
-                                extendedWidth: extendGrid ? geometry.size.width + geometry.safeAreaInsets.trailing : nil)
+                                favoritesOnly: favoritesOnly)
                 }
             }
             .contentMargins(.top, topMargin(in: geometry), for: .scrollContent)
-            .safeAreaInset(edge: .bottom) {
-                LibraryFooter(list: $list, filter: $filter, favoritesOnly: $favoritesOnly,
-                              special: $special, showSearch: $showSearch,
-                              showSettings: $showSettings, enabledTypes: store.enabledTypes,
-                              selection: .init(list: list, filter: filter,
-                                               favoritesOnly: favoritesOnly, special: special,
-                                               showSearch: showSearch, showSettings: showSettings))
-                    .equatable()
-                    // Borrow at most 12 points from the bottom safe area, but
-                    // never the last 20 points reserved for the home indicator.
-                    .padding(.bottom, -min(12, max(0, geometry.safeAreaInsets.bottom - 20)))
-                    .frame(maxWidth: .infinity)
-                    .background {
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: .black.opacity(0.7), location: 0.45),
-                                .init(color: .black.opacity(0.95), location: 1)
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                        .padding(.top, -64)
-                        .padding(.bottom, -geometry.safeAreaInsets.bottom)
-                        .allowsHitTesting(false)
-                    }
+            .safeAreaInset(edge: .bottom, spacing: usesRail(geometry) ? 0 : nil) {
+                if !usesRail(geometry) {
+                    navigationControls(vertical: false)
+                        // Borrow at most 12 points from the bottom safe area, but
+                        // never the last 20 points reserved for the home indicator.
+                        .padding(.bottom, -min(12, max(0, geometry.safeAreaInsets.bottom - 20)))
+                        .frame(maxWidth: .infinity)
+                        .background {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black.opacity(0.7), location: 0.45),
+                                    .init(color: .black.opacity(0.95), location: 1)
+                                ],
+                                startPoint: .top, endPoint: .bottom
+                            )
+                            .padding(.top, -64)
+                            .padding(.bottom, -geometry.safeAreaInsets.bottom)
+                            .allowsHitTesting(false)
+                        }
+                }
             }
-            .ignoresSafeArea(.container, edges: extendGrid ? .trailing : [])
-            // The floating label over the footer names the view; the title only labels
-            // the back button on pushed screens.
             .toolbar(.hidden, for: .navigationBar)
             .voidScreen()
+        }
+        .overlay {
+            GeometryReader { geometry in
+                if usesRail(geometry) {
+                    // Keep the controls below the system indicators and detail close button.
+                    navigationControls(vertical: true)
+                        .padding(.trailing, 12)
+                        .frame(width: geometry.safeAreaInsets.trailing)
+                        .padding(.top, 124)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                        .ignoresSafeArea(.container, edges: .trailing)
+                }
+            }
         }
         .detectHinge($hasHinge)
         .sheet(isPresented: hasHinge ? .constant(false) : $showSearch) { SearchView() }
@@ -75,6 +77,22 @@ struct ContentView: View {
             if (special == .stream || special == .recommendations) && !types.contains(.movie) && !types.contains(.tv) { special = nil }
             if let current = filter, !types.contains(current) { filter = nil }
         }
+    }
+
+    private func usesRail(_ geometry: GeometryProxy) -> Bool {
+        hasHinge && geometry.size.width >= 640 && geometry.safeAreaInsets.trailing >= 76
+            && geometry.size.height >= 460
+    }
+
+    private func navigationControls(vertical: Bool) -> some View {
+        LibraryControls(
+            vertical: vertical, list: $list, filter: $filter, favoritesOnly: $favoritesOnly,
+            special: $special, showSearch: $showSearch, showSettings: $showSettings,
+            enabledTypes: store.enabledTypes,
+            selection: .init(list: list, filter: filter, favoritesOnly: favoritesOnly,
+                             special: special, showSearch: showSearch, showSettings: showSettings)
+        )
+        .equatable()
     }
 
     // On an open Duo the status bar moves to the side, leaving the grid
@@ -114,9 +132,10 @@ private extension View {
     }
 }
 
-// Only footer inputs should rebuild the menu. Library metadata and sync progress
+// Only navigation inputs should rebuild the menu. Library metadata and sync progress
 // publish frequently while loading and must not refresh an already presented menu.
-private struct LibraryFooter: View, Equatable {
+private struct LibraryControls: View, Equatable {
+    let vertical: Bool
     @Binding var list: ListState
     @Binding var filter: MediaType?
     @Binding var favoritesOnly: Bool
@@ -138,10 +157,10 @@ private struct LibraryFooter: View, Equatable {
     let selection: Selection
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.selection == rhs.selection && lhs.enabledTypes == rhs.enabledTypes
+        lhs.vertical == rhs.vertical && lhs.selection == rhs.selection && lhs.enabledTypes == rhs.enabledTypes
     }
 
-    // MARK: - Footer
+    // MARK: - Navigation
 
     private var types: [MediaType] { MediaType.allCases.filter(enabledTypes.contains) }
     private var showsStream: Bool { enabledTypes.contains(.movie) || enabledTypes.contains(.tv) }
@@ -164,20 +183,20 @@ private struct LibraryFooter: View, Equatable {
             if #available(iOS 26.0, *) {
                 // Keep the label and controls as distinct, coordinated glass surfaces.
                 GlassEffectContainer(spacing: 10) {
-                    footerContent
+                    barContent
                 }
             } else {
-                footerContent
+                barContent
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, vertical ? 0 : 12)
     }
 
-    private var footerContent: some View {
+    private var barContent: some View {
         VStack(spacing: 10) {
-            statusLabel
+            if !vertical { statusLabel }
             controls
-                .frame(maxWidth: 384)
+                .frame(maxWidth: vertical ? 64 : 384)
         }
     }
 
@@ -197,8 +216,13 @@ private struct LibraryFooter: View, Equatable {
         }
     }
 
+    private func stack<Content: View>(spacing: CGFloat, @ViewBuilder content: () -> Content) -> some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
+        return layout { content() }
+    }
+
     @ViewBuilder private var controls: some View {
-        let bar = HStack(spacing: 8) {
+        let bar = stack(spacing: 8) {
             filterButton
             listSwitch
             Button { showSearch = true } label: {
@@ -297,11 +321,11 @@ private struct LibraryFooter: View, Equatable {
     }
 
     private var listSwitch: some View {
-        HStack(spacing: 0) {
+        stack(spacing: 0) {
             listButton(.history, systemImage: "clock.arrow.circlepath", label: "History")
             listButton(.playlist, systemImage: "bookmark", label: "Playlist")
         }
-        .padding(4)
+        .padding(vertical ? 2 : 4)
         .background(Color.voidWell, in: Capsule())
         .overlay(Capsule().stroke(Color.voidBorder))
     }
