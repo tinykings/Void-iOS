@@ -1,7 +1,7 @@
 import SwiftUI
 
 // One screen with adaptive controls, like the webapp: a filter menu (type, Favorites,
-// Recommendations, Stream, Deals, Settings), a History/Playlist switch and Search.
+// Recommendations, Stream, Settings), a History/Playlist switch and Search.
 struct ContentView: View {
     @EnvironmentObject private var store: LibraryStore
     @State private var list = ListState.playlist
@@ -13,7 +13,7 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var details: Media?
 
-    enum Special { case stream, deals, recommendations }
+    enum Special { case stream, recommendations }
 
     var body: some View {
         MediaBrowser(selection: $details) { geometry in
@@ -21,7 +21,6 @@ struct ContentView: View {
                 switch special {
                 case .recommendations: RecommendationsView()
                 case .stream: StreamView()
-                case .deals: DealsView()
                 case nil:
                     LibraryView(list: favoritesOnly ? .history : list, filter: filter,
                                 favoritesOnly: favoritesOnly)
@@ -73,7 +72,6 @@ struct ContentView: View {
         .fullScreenCover(isPresented: hasHinge ? $showSettings : .constant(false)) { SettingsView() }
         .task { await openSearchIfEmpty() }
         .onChange(of: store.enabledTypes) { _, types in
-            if special == .deals && !types.contains(.game) { special = nil }
             if (special == .stream || special == .recommendations) && !types.contains(.movie) && !types.contains(.tv) { special = nil }
             if let current = filter, !types.contains(current) { filter = nil }
         }
@@ -164,14 +162,12 @@ private struct LibraryControls: View, Equatable {
 
     private var types: [MediaType] { MediaType.allCases.filter(enabledTypes.contains) }
     private var showsStream: Bool { enabledTypes.contains(.movie) || enabledTypes.contains(.tv) }
-    private var showsDeals: Bool { enabledTypes.contains(.game) }
     private var clearsOnTap: Bool { special != nil || favoritesOnly }
 
     private var status: String {
         switch special {
         case .recommendations: return "Recommendations · Favorites"
         case .stream: return "Stream · Playlist"
-        case .deals: return "Deals · Playlist"
         case nil:
             let mode = favoritesOnly ? "Favorites" : list == .history ? "History" : "Playlist"
             return "\(mode) · \(filter?.label ?? "All")"
@@ -255,7 +251,6 @@ private struct LibraryControls: View, Equatable {
         switch special {
         case .recommendations: return "sparkles"
         case .stream: return "antenna.radiowaves.left.and.right"
-        case .deals: return "tag"
         case nil:
             if favoritesOnly { return "heart.fill" }
             switch filter {
@@ -283,7 +278,7 @@ private struct LibraryControls: View, Equatable {
         if clearsOnTap {
             Button { change { special = nil; favoritesOnly = false } } label: { filterLabel }
                 .buttonStyle(.plain)
-                .accessibilityLabel(special == .recommendations ? "Clear Recommendations view" : special == .stream ? "Clear Stream view" : special == .deals ? "Clear Deals view" : "Clear Favorites view")
+                .accessibilityLabel(special == .recommendations ? "Clear Recommendations view" : special == .stream ? "Clear Stream view" : "Clear Favorites view")
         } else {
             Menu {
                 if types.count > 1 {
@@ -301,14 +296,9 @@ private struct LibraryControls: View, Equatable {
                         Button { change { special = .recommendations } } label: { Label("Recommendations", systemImage: "sparkles") }
                     }
                 }
-                if showsStream || showsDeals {
+                if showsStream {
                     Section {
-                        if showsStream {
-                            Button { change { special = .stream } } label: { Label("Stream", systemImage: "antenna.radiowaves.left.and.right") }
-                        }
-                        if showsDeals {
-                            Button { change { special = .deals } } label: { Label("Deals", systemImage: "tag") }
-                        }
+                        Button { change { special = .stream } } label: { Label("Stream", systemImage: "antenna.radiowaves.left.and.right") }
                     }
                 }
                 Section {

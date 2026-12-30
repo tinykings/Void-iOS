@@ -1,37 +1,11 @@
 import Foundation
 
-enum GamePlatform: String, CaseIterable, Sendable {
-    case steam = "Steam"
-    case nintendoSwitch = "Nintendo Switch"
-    case ps5 = "PlayStation 5"
-    case xbox = "Xbox"
-    case iOS = "iOS"
-}
-
-extension Media {
-    var gamePlatforms: [GamePlatform] {
-        guard mediaType == .game else { return [] }
-        return GamePlatform.allCases.filter { platform in
-            switch platform {
-            case .steam: LibraryRules.steamAppID(self) != nil
-            case .xbox: platforms.contains { $0 == "Xbox" || $0.hasPrefix("Xbox ") }
-            case .iOS: appStoreID != nil || platforms.contains("iOS")
-            default: platforms.contains(platform.rawValue)
-            }
-        }
-    }
-
-    func matchesPlatforms(_ enabled: Set<GamePlatform>) -> Bool {
-        mediaType != .game || !enabled.isDisjoint(with: gamePlatforms)
-    }
-}
-
-enum AppStoreQuery: Equatable, Sendable {
+enum AppStoreQuery: Hashable, Sendable {
     case lookup(Int)
     case search(String)
 
     init?(_ game: Media) {
-        guard game.gamePlatforms.contains(.iOS) else { return nil }
+        guard game.mediaType == .game, game.appStoreID != nil || game.platforms.contains("iOS") else { return nil }
         if let id = game.appStoreID { self = .lookup(id) }
         else { self = .search(game.title) }
     }

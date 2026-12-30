@@ -20,7 +20,7 @@ struct DetailsView: View {
     private var shown: Media { media ?? store.cachedMedia(seed.key) ?? seed }
     private var item: SyncedItem? { store.item(seed.key) }
     private var appStoreQuery: AppStoreQuery? {
-        store.enabledPlatforms.contains(.iOS) ? AppStoreQuery(shown) : nil
+        AppStoreQuery(shown)
     }
     private var isGame: Bool { seed.mediaType == .game }
 
@@ -46,8 +46,8 @@ struct DetailsView: View {
                     }
                 }
                 if isGame {
-                    if store.enabledPlatforms.contains(.steam) { bestPrice }
-                    if store.enabledPlatforms.contains(.iOS), let appStoreGame {
+                    bestPrice
+                    if let appStoreGame {
                         appStoreListing(appStoreGame)
                     }
                 }
@@ -78,7 +78,7 @@ struct DetailsView: View {
         .task(id: appStoreQuery) {
             appStoreGame = nil
             guard let appStoreQuery else { return }
-            let listing = try? await store.api.appStoreGame(for: appStoreQuery)
+            let listing = await store.appStoreListing(appStoreQuery)
             if !Task.isCancelled { appStoreGame = listing }
         }
     }
@@ -97,7 +97,7 @@ struct DetailsView: View {
             failed = true
         }
         if isGame {
-            if store.enabledPlatforms.contains(.steam), let appID = LibraryRules.steamAppID(shown) {
+            if let appID = LibraryRules.steamAppID(shown) {
                 do {
                     price = try await store.prices.steamPrice(appID)
                     priceError = nil
@@ -139,9 +139,8 @@ struct DetailsView: View {
                 // Where it streams (or a game's platforms), with the pin at the right.
                 HStack(alignment: .center, spacing: 8) {
                     if isGame {
-                        let platforms = shown.gamePlatforms.filter(store.enabledPlatforms.contains)
-                        if !platforms.isEmpty {
-                            Text(platforms.map(\.rawValue).joined(separator: ", ")).font(.footnote).foregroundStyle(Color.voidSilver)
+                        if !shown.platforms.isEmpty {
+                            Text(shown.platforms.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.voidSilver)
                         }
                     } else {
                         streaming

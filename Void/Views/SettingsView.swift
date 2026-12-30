@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: LibraryStore
     @Environment(\.dismiss) private var dismiss
     @AppStorage(DisplaySettings.showTitlesKey) private var showTitles = DisplaySettings.showTitlesDefault
+    @AppStorage(DisplaySettings.showGamePricesKey) private var showGamePrices = false
     @AppStorage(ReleaseNotifier.enabledKey) private var notify = false
     @State private var notificationsDenied = false
     @State private var exporting = false
@@ -14,8 +15,6 @@ struct SettingsView: View {
     @State private var keyMessage: String?
     @State private var checkingKey = false
     @Environment(\.openURL) private var openURL
-
-    private enum Destination: Hashable { case deals }
 
     var body: some View {
         NavigationStack {
@@ -63,30 +62,11 @@ struct SettingsView: View {
 
                 if store.enabledTypes.contains(.game) {
                     Section {
-                        NavigationLink(value: Destination.deals) {
-                            Label("Playlist Prices", systemImage: "tag")
-                        }
-                    } header: {
-                        Text("Deals")
+                        Toggle("Show Game Prices", isOn: $showGamePrices)
+                        DisclosureGroup("Steam Price API Key") { keySettings }
                     } footer: {
-                        Text("See current Steam and App Store prices for enabled platforms, cheapest first.")
+                        Text("Show the lowest available US price from Steam offers or the App Store under each game on your Playlist.")
                     }
-
-                    Section {
-                        ForEach(GamePlatform.allCases, id: \.self) { platform in
-                            Toggle(platform.rawValue, isOn: Binding(
-                                get: { store.enabledPlatforms.contains(platform) },
-                                set: { enabled in
-                                    if enabled { store.enabledPlatforms.insert(platform) }
-                                    else { store.enabledPlatforms.remove(platform) }
-                                }))
-                        }
-                    } header: {
-                        Text("Game Platforms")
-                    } footer: {
-                        Text("Search and Trending show games on any selected platform. Saved games stay in your library.")
-                    }
-                    ggDealsSection
                 }
 
                 Section {
@@ -159,12 +139,6 @@ struct SettingsView: View {
                         .font(.footnote).foregroundStyle(Color.voidSilver)
                 }
             }
-            .navigationDestination(for: Destination.self) { destination in
-                switch destination {
-                case .deals: DealsView().environment(\.openDetails, nil).voidScreen()
-                }
-            }
-            .voidRoutes()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -187,41 +161,37 @@ struct SettingsView: View {
 
     // Optional: the user's own GG.deals key, so their prices don't share the app's
     // allowance with everyone else.
-    private var ggDealsSection: some View {
-        Section {
-            if store.ggDealsKey != nil {
-                LabeledContent("API Key", value: "Added")
-                Button("Remove Key", role: .destructive) {
-                    Task { await store.removeGGDealsKey(); keyMessage = nil }
-                }
-            } else {
-                SecureField("API Key", text: $keyDraft)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textContentType(.password)
-                Button {
-                    Task { await saveKey() }
-                } label: {
-                    HStack {
-                        Text("Add Key")
-                        if checkingKey { Spacer(); ProgressView() }
-                    }
-                }
-                .disabled(checkingKey || keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Link(destination: URL(string: "https://gg.deals/api/")!) {
-                    Label("Get a Key from GG.deals", systemImage: "arrow.up.right")
+    @ViewBuilder private var keySettings: some View {
+        if store.ggDealsKey != nil {
+            LabeledContent("API Key", value: "Added")
+            Button("Remove Key", role: .destructive) {
+                Task { await store.removeGGDealsKey(); keyMessage = nil }
+            }
+        } else {
+            SecureField("API Key", text: $keyDraft)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .textContentType(.password)
+            Button {
+                Task { await saveKey() }
+            } label: {
+                HStack {
+                    Text("Add Key")
+                    if checkingKey { Spacer(); ProgressView() }
                 }
             }
-            if let keyMessage {
-                Text(keyMessage).font(.footnote).foregroundStyle(Color.voidSilver)
+            .disabled(checkingKey || keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Link(destination: URL(string: "https://gg.deals/api/")!) {
+                Label("Get a Key from GG.deals", systemImage: "arrow.up.right")
             }
-        } header: {
-            Text("GG.deals")
-        } footer: {
-            Text(store.ggDealsKey != nil
-                 ? "Steam game prices come straight from GG.deals with your key. It's kept in your iCloud Keychain."
-                 : "Optional, for Steam game prices. Without a key, prices use a key shared by everyone using [void], which can get busy. Sign in at GG.deals to get your own free key.")
         }
+        if let keyMessage {
+            Text(keyMessage).font(.footnote).foregroundStyle(Color.voidSilver)
+        }
+        Text(store.ggDealsKey != nil
+             ? "Steam game prices come straight from GG.deals with your key. It's kept in your iCloud Keychain."
+             : "Optional, for Steam game prices. Without a key, prices use a key shared by everyone using [void], which can get busy. Sign in at GG.deals to get your own free key.")
+            .font(.footnote).foregroundStyle(Color.voidSilver)
     }
 
     @MainActor private func saveKey() async {

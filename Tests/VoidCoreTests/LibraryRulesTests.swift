@@ -86,8 +86,8 @@ final class LibraryRulesTests: XCTestCase {
         func price(_ amount: String?) -> GamePrice {
             GamePrice(steamAppId: 1, title: "", url: "", currency: "USD", lowestCurrent: amount.map { .init(amount: $0, source: "retail") })
         }
-        let deals = LibraryRules.sortDeals([("x", price("9.99")), ("y", price("4.20")), ("z", price(nil))]) { $0 }
-        XCTAssertEqual(deals.map(\.item), ["y", "x", "z"])
+        XCTAssertEqual(LibraryRules.playlistPrice(steam: price("4.20"), apple: nil), "$4.20 · Steam")
+        XCTAssertNil(LibraryRules.playlistPrice(steam: price(nil), apple: nil))
         XCTAssertEqual(LibraryRules.formatPrice(price("4.2")), "$4.20")
 
         var media = Media(id: 3, mediaType: .game, title: "G")

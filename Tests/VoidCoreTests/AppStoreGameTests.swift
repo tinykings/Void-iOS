@@ -1,18 +1,20 @@
 import XCTest
 @testable import VoidCore
 
-final class GamePlatformTests: XCTestCase {
-    func testDiscoveryUsesAnyEnabledPlatformAndRequiresSteamEvidence() {
+final class AppStoreGameTests: XCTestCase {
+    func testPlaylistPrices() {
+        let steam = GamePrice(steamAppId: 1, title: "", url: "", currency: "USD",
+                              lowestCurrent: .init(amount: "4.20", source: "retail"))
         var game = Media(id: 1, mediaType: .game, title: "Game")
-        game.platforms = ["PC (Microsoft Windows)", "Xbox Series X|S", "PlayStation 5", "Nintendo Switch"]
-        XCTAssertEqual(game.gamePlatforms, [.nintendoSwitch, .ps5, .xbox])
-        XCTAssertTrue(game.matchesPlatforms([.iOS, .xbox]))
-        XCTAssertFalse(game.matchesPlatforms([.steam]))
-        XCTAssertFalse(game.matchesPlatforms([]))
+        game.platforms = ["Xbox"]
         XCTAssertNil(AppStoreQuery(game))
-        game.steamAppId = 123
-        XCTAssertTrue(game.matchesPlatforms([.steam]))
-        XCTAssertTrue(Media(id: 1, mediaType: .movie, title: "Film").matchesPlatforms([]))
+        func apple(_ price: Double, _ label: String) -> AppStoreGame {
+            AppStoreGame(trackId: 1, trackName: "Game", artistName: nil, formattedPrice: label,
+                         price: price, primaryGenreId: 6014, kind: "software")
+        }
+        XCTAssertEqual(LibraryRules.playlistPrice(steam: steam, apple: apple(0, "Free")), "Free · iOS")
+        XCTAssertEqual(LibraryRules.playlistPrice(steam: steam, apple: apple(9.99, "$9.99")), "$4.20 · Steam")
+        XCTAssertEqual(LibraryRules.playlistPrice(steam: nil, apple: apple(9.99, "$9.99")), "$9.99 · iOS")
     }
 
     func testAppStoreIDSurvivesCacheAndOverridesTitle() throws {

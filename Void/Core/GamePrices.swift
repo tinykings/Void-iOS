@@ -59,7 +59,7 @@ struct GamePrices: Sendable {
     }
 }
 
-// Prices seen recently on this device, so reopening Deals or a game doesn't spend
+// Prices seen recently on this device, so reopening the Playlist or a game doesn't spend
 // allowance again. A game GG.deals has no price for is remembered for less time.
 actor PriceCache {
     static let priceLifetime: TimeInterval = 60 * 60

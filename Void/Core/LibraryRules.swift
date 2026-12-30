@@ -253,7 +253,7 @@ enum LibraryRules {
             }
     }
 
-    // MARK: Game deals
+    // MARK: Game prices
 
     static func steamAppID(_ media: Media) -> Int? {
         if let id = media.steamAppId, id > 0 { return id }
@@ -274,13 +274,14 @@ enum LibraryRules {
         return formatter.string(from: amount as NSDecimalNumber) ?? "\(lowest.amount) \(price.currency)"
     }
 
-    // Lowest current price first.
-    static func sortDeals<T>(_ deals: [(item: T, price: GamePrice)], title: (T) -> String) -> [(item: T, price: GamePrice)] {
-        func amount(_ price: GamePrice) -> Double { Double(price.lowestCurrent?.amount ?? "") ?? .infinity }
-        return deals.sorted {
-            let a = amount($0.price), b = amount($1.price)
-            if a != b { return a < b }
-            return title($0.item).localizedCompare(title($1.item)) == .orderedAscending
+    // Both services use the US storefront. Prefer the App Store on a tie.
+    static func playlistPrice(steam: GamePrice?, apple: AppStoreGame?) -> String? {
+        let steamAmount = steam.flatMap { Double($0.lowestCurrent?.amount ?? "") }
+        let steamLabel = steam.flatMap(formatPrice)
+        if let amount = apple?.price, amount >= 0, let label = apple?.formattedPrice,
+           steamLabel == nil || amount <= (steamAmount ?? .infinity) {
+            return "\(label) · iOS"
         }
+        return steamLabel.map { "\($0) · Steam" }
     }
 }

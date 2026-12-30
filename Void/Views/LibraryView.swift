@@ -7,6 +7,15 @@ struct LibraryView: View {
     var favoritesOnly = false
     @EnvironmentObject private var store: LibraryStore
 
+    @AppStorage(DisplaySettings.showGamePricesKey) private var showGamePrices = false
+    @State private var steamPrices: [Int: GamePrice] = [:]
+
+    private var showsPrices: Bool { showGamePrices && list == .playlist && !favoritesOnly }
+
+    private var pricedGames: [SyncedItem] {
+        showsPrices ? items.filter { $0.key.type == .game } : []
+    }
+
     private var title: String { favoritesOnly ? "Favorites" : list == .playlist ? "Playlist" : "History" }
 
     private var items: [SyncedItem] {
@@ -22,7 +31,10 @@ struct LibraryView: View {
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10, alignment: .top)], spacing: 14) {
                         ForEach(items, id: \.key) { item in
-                            PosterCard(item: item, media: store.media(for: item), showsUpcoming: list == .playlist)
+                            let media = store.media(for: item)
+                            PosterCard(item: item, media: media, showsUpcoming: list == .playlist,
+                                       showPrice: showsPrices && item.key.type == .game,
+                                       steamPrice: LibraryRules.steamAppID(media).flatMap { steamPrices[$0] })
                         }
                     }
                 }
@@ -33,8 +45,24 @@ struct LibraryView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .refreshable { await store.refresh() }
+        .task(id: pricedGames.map(\.key)) { await loadPrices() }
+        .refreshable {
+            await store.refresh()
+            await loadPrices()
+        }
         .navigationTitle(title)
+    }
+
+    // Batch Steam IDs across the grid. Apple lookups run only for visible cards.
+    private func loadPrices() async {
+        let games = pricedGames
+        guard !games.isEmpty else { return }
+        await store.fillMissingGameDetails(games)
+        guard !Task.isCancelled else { return }
+        let ids = games.compactMap { LibraryRules.steamAppID(store.media(for: $0)) }
+        let found = (try? await store.prices.steamPrices(ids)) ?? []
+        guard !Task.isCancelled else { return }
+        steamPrices = Dictionary(found.map { ($0.steamAppId, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
     private var emptyState: some View {
@@ -57,6 +85,15 @@ struct PosterCard: View {
     let item: SyncedItem
     let media: Media
     var showsUpcoming = false
+    var showPrice = false
+    var steamPrice: GamePrice?
+    @State private var listing: AppStoreGame?
+
+    private var query: AppStoreQuery? { showPrice ? AppStoreQuery(media) : nil }
+    private var price: String? {
+        showPrice ? LibraryRules.playlistPrice(steam: steamPrice, apple: listing) : nil
+    }
+
     @EnvironmentObject private var store: LibraryStore
     @AppStorage(DisplaySettings.showTitlesKey) private var showTitles = DisplaySettings.showTitlesDefault
 
@@ -92,6 +129,12 @@ struct PosterCard: View {
                                 .padding(6)
                         }
                     }
+                if let price {
+                    Text(price)
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Color.voidCyan)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
                 if showTitles {
                     Text(media.title)
                         .font(.caption.weight(.semibold))
@@ -101,9 +144,15 @@ struct PosterCard: View {
             }
         }
         .buttonStyle(.plain)
+        .task(id: query) {
+            listing = nil
+            guard let query else { return }
+            let result = await store.appStoreListing(query)
+            if !Task.isCancelled { listing = result }
+        }
         .contextMenu { LibraryActions(media: media) }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel([media.title, item.isPinned ? "pinned" : nil, item.isFavorite ? "favorite" : nil, badge]
+        .accessibilityLabel([media.title, item.isPinned ? "pinned" : nil, item.isFavorite ? "favorite" : nil, badge, price]
             .compactMap { $0 }.joined(separator: ", "))
     }
 
