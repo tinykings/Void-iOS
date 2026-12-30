@@ -186,14 +186,36 @@ extension View {
 struct PosterImage: View {
     var path: String?
     var size = "w342"
+    var saved = false
+    @State private var cover: (url: URL, image: UIImage)?
+
+    private var placeholder: some View {
+        Image(systemName: "film").foregroundStyle(Color.voidSilver.opacity(0.4))
+    }
 
     var body: some View {
         Color.voidSurface
             .overlay {
-                AsyncImage(url: ImageURL.make(path, size: size), transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
-                    switch phase {
-                    case .success(let image): image.resizable().scaledToFill()
-                    default: Image(systemName: "film").foregroundStyle(Color.voidSilver.opacity(0.4))
+                let url = ImageURL.make(path, size: size)
+                if size == "w342", let url {
+                    Group {
+                        if let cover, cover.url == url {
+                            Image(uiImage: cover.image).resizable().scaledToFill()
+                        } else {
+                            placeholder
+                        }
+                    }
+                    .task(id: url) {
+                        guard let image = await PosterCache.shared.image(for: url, save: saved),
+                              !Task.isCancelled else { return }
+                        cover = (url, image)
+                    }
+                } else {
+                    AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
+                        switch phase {
+                        case .success(let image): image.resizable().scaledToFill()
+                        default: placeholder
+                        }
                     }
                 }
             }

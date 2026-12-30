@@ -132,7 +132,7 @@ struct PosterCard: View {
     var body: some View {
         MediaLink(media: media) {
             VStack(alignment: .leading, spacing: 6) {
-                PosterImage(path: media.posterPath ?? item.image)
+                PosterImage(path: media.posterPath ?? item.image, saved: true)
                     .aspectRatio(2 / 3, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10)

@@ -86,6 +86,10 @@ final class LibraryStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([String: Cached].self, from: data) {
             cache = decoded
         }
+        let posters = Set(library.entries.values.compactMap { item in
+            item.list == .none ? nil : ImageURL.make(media(for: item).posterPath)
+        })
+        Task { await PosterCache.shared.prune(keeping: posters) }
         forward = sync.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
@@ -126,11 +130,19 @@ final class LibraryStore: ObservableObject {
     func togglePlaylist(_ media: Media) {
         remember(media)
         sync.change { $0.togglePlaylist(media) }
+        cachePoster(for: media.key)
     }
 
     func toggleHistory(_ media: Media) {
         remember(media)
         sync.change { $0.toggleHistory(media) }
+        cachePoster(for: media.key)
+    }
+
+    private func cachePoster(for key: MediaKey) {
+        guard let item = item(key), item.list != .none,
+              let url = ImageURL.make(media(for: item).posterPath) else { return }
+        Task { await PosterCache.shared.image(for: url, save: true) }
     }
 
     func toggleFavorite(_ key: MediaKey) { sync.change { $0.toggleFavorite(key) } }

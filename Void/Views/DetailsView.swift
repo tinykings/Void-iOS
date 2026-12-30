@@ -120,7 +120,7 @@ struct DetailsView: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 14) {
-            PosterImage(path: shown.posterPath ?? item?.image, size: "w342")
+            PosterImage(path: shown.posterPath ?? item?.image, saved: item.map { $0.list != .none } ?? false)
                 .frame(width: 110, height: 165)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10)
