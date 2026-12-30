@@ -65,7 +65,7 @@ struct SettingsView: View {
                     Section {
                         Toggle("Show Streaming Providers", isOn: $showStreamingProviders)
                     } footer: {
-                        Text("Show up to three US streaming services under each movie or show on your Playlist. Data from JustWatch.")
+                        Text("Show up to four US streaming services under each movie or show on your Playlist. Data from JustWatch.")
                     }
                 }
 

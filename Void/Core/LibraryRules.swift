@@ -227,7 +227,7 @@ enum LibraryRules {
     }
 
     static func playlistProviders(_ providers: [WatchProvider]) -> [WatchProvider] {
-        Array(providers.lazy.filter { $0.logoPath?.isEmpty == false }.prefix(3))
+        Array(providers.lazy.filter { $0.logoPath?.isEmpty == false }.prefix(4))
     }
 
     // MARK: Game prices

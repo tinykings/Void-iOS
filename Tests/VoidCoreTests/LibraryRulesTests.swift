@@ -76,11 +76,11 @@ final class LibraryRulesTests: XCTestCase {
         XCTAssertEqual(LibraryRules.usStreamingProviders(response).map(\.providerName), ["Tubi TV", "Netflix", "Amazon Prime Video", "Hulu"])
     }
 
-    func testPlaylistProvidersSkipMissingLogosAndLimitToThree() {
-        let providers = (0...5).map {
+    func testPlaylistProvidersSkipMissingLogosAndLimitToFour() {
+        let providers = (0...6).map {
             WatchProvider(providerID: $0, providerName: "Service \($0)", logoPath: $0 == 0 ? nil : $0 == 1 ? "" : "/logo.jpg")
         }
-        XCTAssertEqual(LibraryRules.playlistProviders(providers).map(\.providerID), [2, 3, 4])
+        XCTAssertEqual(LibraryRules.playlistProviders(providers).map(\.providerID), [2, 3, 4, 5])
         XCTAssertTrue(LibraryRules.playlistProviders([]).isEmpty)
     }
 

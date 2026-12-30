@@ -10,7 +10,7 @@ An iPhone app with a companion website, synced through your private iCloud.
   phone keeps the selected title open.
 - **Returning shows.** A show in History whose next episode airs within a week moves back
   to the Playlist on its own, once per episode, and stays until you mark it played.
-- **Streaming providers.** On iPhone, enable Show Streaming Providers for up to three
+- **Streaming providers.** On iPhone, enable Show Streaming Providers for up to four
   US service icons under each Playlist movie or show. The web has a separate Stream view.
 - **Game Platforms (iPhone).** When Games is on, choose Steam, Nintendo Switch,
   PlayStation 5, Xbox and iOS for Search, Trending and available prices. Saved games stay visible.
