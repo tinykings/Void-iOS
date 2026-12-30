@@ -25,6 +25,7 @@ struct ContentView: View {
                 case nil: LibraryView(list: favoritesOnly ? .history : list, filter: filter, favoritesOnly: favoritesOnly)
                 }
             }
+            .contentMargins(.top, topMargin(in: geometry), for: .scrollContent)
             .safeAreaInset(edge: .bottom) {
                 LibraryFooter(list: $list, filter: $filter, favoritesOnly: $favoritesOnly,
                               special: $special, showSearch: $showSearch,
@@ -67,6 +68,15 @@ struct ContentView: View {
             if (special == .stream || special == .recommendations) && !types.contains(.movie) && !types.contains(.tv) { special = nil }
             if let current = filter, !types.contains(current) { filter = nil }
         }
+    }
+
+    // On an open Duo the status bar moves to the side, leaving the grid
+    // flush with the rounded top corners. Let this clearance scroll away.
+    private func topMargin(in geometry: GeometryProxy) -> CGFloat {
+        guard #available(iOS 27.0, *), geometry.safeAreaInsets.top == 0,
+              let radii = geometry.concentricCornerRadii else { return 0 }
+        // The grid already sits 16 points in from the sides.
+        return max(radii.topLeading, radii.topTrailing) > 0 ? 24 : 0
     }
 
     // A new library starts on Search. A first sync may still be bringing one in from
