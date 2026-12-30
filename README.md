@@ -10,8 +10,10 @@ An iPhone app with a companion website, synced through your private iCloud.
   phone keeps the selected title open.
 - **Returning shows.** A show in History whose next episode airs within a week moves back
   to the Playlist on its own, once per episode, and stays until you mark it played.
-- **Stream.** Which US subscription services carry what's on your Playlist, the services
-  covering the most first, to help pick what to subscribe to.
+- **Streaming providers.** On iPhone, enable Show Streaming Providers for up to three
+  US service icons under each Playlist movie or show. The web has a separate Stream view.
+- **Game Platforms (iPhone).** When Games is on, choose Steam, Nintendo Switch,
+  PlayStation 5, Xbox and iOS for Search, Trending and available prices. Saved games stay visible.
 - **Game prices.** Enable Show Game Prices on iPhone to see the lowest available US
   Steam or App Store price under each Playlist game. The web has a Steam Deals list.
 - **Search** movies and shows (TMDB) and games (IGDB) together; details with cast,

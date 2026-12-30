@@ -20,7 +20,7 @@ struct DetailsView: View {
     private var shown: Media { media ?? store.cachedMedia(seed.key) ?? seed }
     private var item: SyncedItem? { store.item(seed.key) }
     private var appStoreQuery: AppStoreQuery? {
-        AppStoreQuery(shown)
+        store.enabledPlatforms.contains(.iOS) ? AppStoreQuery(shown) : nil
     }
     private var isGame: Bool { seed.mediaType == .game }
 
@@ -46,8 +46,8 @@ struct DetailsView: View {
                     }
                 }
                 if isGame {
-                    bestPrice
-                    if let appStoreGame {
+                    if store.enabledPlatforms.contains(.steam) { bestPrice }
+                    if store.enabledPlatforms.contains(.iOS), let appStoreGame {
                         appStoreListing(appStoreGame)
                     }
                 }
@@ -97,7 +97,7 @@ struct DetailsView: View {
             failed = true
         }
         if isGame {
-            if let appID = LibraryRules.steamAppID(shown) {
+            if store.enabledPlatforms.contains(.steam), let appID = LibraryRules.steamAppID(shown) {
                 do {
                     price = try await store.prices.steamPrice(appID)
                     priceError = nil
@@ -139,8 +139,9 @@ struct DetailsView: View {
                 // Where it streams (or a game's platforms), with the pin at the right.
                 HStack(alignment: .center, spacing: 8) {
                     if isGame {
-                        if !shown.platforms.isEmpty {
-                            Text(shown.platforms.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.voidSilver)
+                        let platforms = shown.gamePlatforms.filter(store.enabledPlatforms.contains)
+                        if !platforms.isEmpty {
+                            Text(platforms.map(\.rawValue).joined(separator: ", ")).font(.footnote).foregroundStyle(Color.voidSilver)
                         }
                     } else {
                         streaming

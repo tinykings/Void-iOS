@@ -226,31 +226,8 @@ enum LibraryRules {
         return components?.url
     }
 
-    struct StreamGroup<T> {
-        var provider: WatchProvider
-        var items: [T]
-    }
-
-    // Playlist titles grouped by the services that stream them, the services with the
-    // most titles first.
-    static func groupByProvider<T>(_ results: [(item: T, providers: [WatchProvider])], title: (T) -> String) -> [StreamGroup<T>] {
-        var groups: [Int: StreamGroup<T>] = [:]
-        var order: [Int] = []
-        for result in results {
-            for provider in result.providers {
-                if groups[provider.providerID] == nil {
-                    groups[provider.providerID] = StreamGroup(provider: provider, items: [])
-                    order.append(provider.providerID)
-                }
-                groups[provider.providerID]?.items.append(result.item)
-            }
-        }
-        return order.compactMap { groups[$0] }
-            .map { StreamGroup(provider: $0.provider, items: $0.items.sorted { title($0).localizedCompare(title($1)) == .orderedAscending }) }
-            .sorted {
-                if $0.items.count != $1.items.count { return $0.items.count > $1.items.count }
-                return $0.provider.providerName.localizedCompare($1.provider.providerName) == .orderedAscending
-            }
+    static func playlistProviders(_ providers: [WatchProvider]) -> [WatchProvider] {
+        Array(providers.lazy.filter { $0.logoPath?.isEmpty == false }.prefix(3))
     }
 
     // MARK: Game prices

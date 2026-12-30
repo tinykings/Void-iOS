@@ -17,7 +17,7 @@ struct SearchView: View {
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var shown: [Media] {
         (trimmed.isEmpty ? trending : results).filter {
-            store.enabledTypes.contains($0.mediaType)
+            store.enabledTypes.contains($0.mediaType) && $0.matchesPlatforms(store.enabledPlatforms)
         }
     }
 
@@ -72,7 +72,7 @@ struct SearchView: View {
         let api = store.api
         let video = types.contains(.movie) || types.contains(.tv)
         async let titles = Self.load(video) { try await api.trending() }
-        let wantsGames = types.contains(.game)
+        let wantsGames = types.contains(.game) && !store.enabledPlatforms.isEmpty
         async let games = Self.load(wantsGames) { try await api.trendingGames() }
         async let movies = Self.load(types.contains(.movie)) { try await api.upcoming(.movie) }
         async let shows = Self.load(types.contains(.tv)) { try await api.upcoming(.tv) }
@@ -100,7 +100,7 @@ struct SearchView: View {
         defer { loading = false }
         let api = store.api
         let wantsVideo = store.enabledTypes.contains(.movie) || store.enabledTypes.contains(.tv)
-        let wantsGames = store.enabledTypes.contains(.game) && text.count >= 2
+        let wantsGames = store.enabledTypes.contains(.game) && !store.enabledPlatforms.isEmpty && text.count >= 2
         async let video: Result<[Media], Error> = wantsVideo ? Self.capture { try await api.search(text) } : .success([])
         async let games: Result<[Media], Error> = wantsGames ? Self.capture { try await api.searchGames(text) } : .success([])
         let (videoResult, gameResult) = await (video, games)

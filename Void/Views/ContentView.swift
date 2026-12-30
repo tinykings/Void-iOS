@@ -1,7 +1,7 @@
 import SwiftUI
 
 // One screen with adaptive controls, like the webapp: a filter menu (type, Favorites,
-// Recommendations, Stream, Settings), a History/Playlist switch and Search.
+// Recommendations, Settings), a History/Playlist switch and Search.
 struct ContentView: View {
     @EnvironmentObject private var store: LibraryStore
     @State private var list = ListState.playlist
@@ -13,14 +13,13 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var details: Media?
 
-    enum Special { case stream, recommendations }
+    enum Special { case recommendations }
 
     var body: some View {
         MediaBrowser(selection: $details) { geometry in
             Group {
                 switch special {
                 case .recommendations: RecommendationsView()
-                case .stream: StreamView()
                 case nil:
                     LibraryView(list: favoritesOnly ? .history : list, filter: filter,
                                 favoritesOnly: favoritesOnly)
@@ -72,7 +71,7 @@ struct ContentView: View {
         .fullScreenCover(isPresented: hasHinge ? $showSettings : .constant(false)) { SettingsView() }
         .task { await openSearchIfEmpty() }
         .onChange(of: store.enabledTypes) { _, types in
-            if (special == .stream || special == .recommendations) && !types.contains(.movie) && !types.contains(.tv) { special = nil }
+            if special == .recommendations && !types.contains(.movie) && !types.contains(.tv) { special = nil }
             if let current = filter, !types.contains(current) { filter = nil }
         }
     }
@@ -161,13 +160,12 @@ private struct LibraryControls: View, Equatable {
     // MARK: - Navigation
 
     private var types: [MediaType] { MediaType.allCases.filter(enabledTypes.contains) }
-    private var showsStream: Bool { enabledTypes.contains(.movie) || enabledTypes.contains(.tv) }
+    private var showsRecommendations: Bool { enabledTypes.contains(.movie) || enabledTypes.contains(.tv) }
     private var clearsOnTap: Bool { special != nil || favoritesOnly }
 
     private var status: String {
         switch special {
         case .recommendations: return "Recommendations · Favorites"
-        case .stream: return "Stream · Playlist"
         case nil:
             let mode = favoritesOnly ? "Favorites" : list == .history ? "History" : "Playlist"
             return "\(mode) · \(filter?.label ?? "All")"
@@ -250,7 +248,6 @@ private struct LibraryControls: View, Equatable {
     private var filterIcon: String {
         switch special {
         case .recommendations: return "sparkles"
-        case .stream: return "antenna.radiowaves.left.and.right"
         case nil:
             if favoritesOnly { return "heart.fill" }
             switch filter {
@@ -278,7 +275,7 @@ private struct LibraryControls: View, Equatable {
         if clearsOnTap {
             Button { change { special = nil; favoritesOnly = false } } label: { filterLabel }
                 .buttonStyle(.plain)
-                .accessibilityLabel(special == .recommendations ? "Clear Recommendations view" : special == .stream ? "Clear Stream view" : "Clear Favorites view")
+                .accessibilityLabel(special == .recommendations ? "Clear Recommendations view" : "Clear Favorites view")
         } else {
             Menu {
                 if types.count > 1 {
@@ -292,13 +289,8 @@ private struct LibraryControls: View, Equatable {
                 }
                 Section {
                     Button { change { favoritesOnly = true } } label: { Label("Favorites", systemImage: "heart") }
-                    if showsStream {
+                    if showsRecommendations {
                         Button { change { special = .recommendations } } label: { Label("Recommendations", systemImage: "sparkles") }
-                    }
-                }
-                if showsStream {
-                    Section {
-                        Button { change { special = .stream } } label: { Label("Stream", systemImage: "antenna.radiowaves.left.and.right") }
                     }
                 }
                 Section {

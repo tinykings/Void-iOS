@@ -34,6 +34,7 @@ extension Font {
 
 // Preferences kept on this device only, not synced.
 enum DisplaySettings {
+    static let showStreamingProvidersKey = "showStreamingProviders"
     static let showGamePricesKey = "showGamePrices"
     static let showTitlesKey = "showPosterTitles"
     // Posters only, until turned on in Settings.

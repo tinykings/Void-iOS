@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: LibraryStore
     @Environment(\.dismiss) private var dismiss
     @AppStorage(DisplaySettings.showTitlesKey) private var showTitles = DisplaySettings.showTitlesDefault
+    @AppStorage(DisplaySettings.showStreamingProvidersKey) private var showStreamingProviders = false
     @AppStorage(DisplaySettings.showGamePricesKey) private var showGamePrices = false
     @AppStorage(ReleaseNotifier.enabledKey) private var notify = false
     @State private var notificationsDenied = false
@@ -60,12 +61,35 @@ struct SettingsView: View {
                     Text("Names under the posters on your Playlist and History. Search always shows them.")
                 }
 
+                if store.enabledTypes.contains(.movie) || store.enabledTypes.contains(.tv) {
+                    Section {
+                        Toggle("Show Streaming Providers", isOn: $showStreamingProviders)
+                    } footer: {
+                        Text("Show up to three US streaming services under each movie or show on your Playlist. Data from JustWatch.")
+                    }
+                }
+
                 if store.enabledTypes.contains(.game) {
+                    Section {
+                        ForEach(GamePlatform.allCases, id: \.self) { platform in
+                            Toggle(platform.rawValue, isOn: Binding(
+                                get: { store.enabledPlatforms.contains(platform) },
+                                set: { enabled in
+                                    if enabled { store.enabledPlatforms.insert(platform) }
+                                    else { store.enabledPlatforms.remove(platform) }
+                                }))
+                        }
+                    } header: {
+                        Text("Game Platforms")
+                    } footer: {
+                        Text("Search and Trending show games on any selected platform. Saved games stay in your library.")
+                    }
+
                     Section {
                         Toggle("Show Game Prices", isOn: $showGamePrices)
                         DisclosureGroup("Steam Price API Key") { keySettings }
                     } footer: {
-                        Text("Show the lowest available US price from Steam offers or the App Store under each game on your Playlist.")
+                        Text("Show the lowest US price under each Playlist game. Prices are available for Steam and iOS when enabled.")
                     }
                 }
 

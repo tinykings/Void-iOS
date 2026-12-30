@@ -7,10 +7,13 @@ struct LibraryView: View {
     var favoritesOnly = false
     @EnvironmentObject private var store: LibraryStore
 
+    @AppStorage(DisplaySettings.showStreamingProvidersKey) private var showStreamingProviders = false
     @AppStorage(DisplaySettings.showGamePricesKey) private var showGamePrices = false
     @State private var steamPrices: [Int: GamePrice] = [:]
 
-    private var showsPrices: Bool { showGamePrices && list == .playlist && !favoritesOnly }
+    private var isPlaylist: Bool { list == .playlist && !favoritesOnly }
+    private var showsPrices: Bool { showGamePrices && isPlaylist && !store.enabledPlatforms.isDisjoint(with: [.steam, .iOS]) }
+    private var showsSteam: Bool { showsPrices && store.enabledPlatforms.contains(.steam) }
 
     private var pricedGames: [SyncedItem] {
         showsPrices ? items.filter { $0.key.type == .game } : []
@@ -33,8 +36,9 @@ struct LibraryView: View {
                         ForEach(items, id: \.key) { item in
                             let media = store.media(for: item)
                             PosterCard(item: item, media: media, showsUpcoming: list == .playlist,
+                                       showProviders: isPlaylist && showStreamingProviders && item.key.type != .game,
                                        showPrice: showsPrices && item.key.type == .game,
-                                       steamPrice: LibraryRules.steamAppID(media).flatMap { steamPrices[$0] })
+                                       steamPrice: showsSteam ? LibraryRules.steamAppID(media).flatMap { steamPrices[$0] } : nil)
                         }
                     }
                 }
@@ -45,7 +49,7 @@ struct LibraryView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .task(id: pricedGames.map(\.key)) { await loadPrices() }
+        .task(id: PriceRequest(keys: pricedGames.map(\.key), steam: showsSteam)) { await loadPrices() }
         .refreshable {
             await store.refresh()
             await loadPrices()
@@ -53,12 +57,17 @@ struct LibraryView: View {
         .navigationTitle(title)
     }
 
+    private struct PriceRequest: Equatable {
+        let keys: [MediaKey]
+        let steam: Bool
+    }
+
     // Batch Steam IDs across the grid. Apple lookups run only for visible cards.
     private func loadPrices() async {
         let games = pricedGames
         guard !games.isEmpty else { return }
         await store.fillMissingGameDetails(games)
-        guard !Task.isCancelled else { return }
+        guard showsSteam, !Task.isCancelled else { return }
         let ids = games.compactMap { LibraryRules.steamAppID(store.media(for: $0)) }
         let found = (try? await store.prices.steamPrices(ids)) ?? []
         guard !Task.isCancelled else { return }
@@ -85,17 +94,24 @@ struct PosterCard: View {
     let item: SyncedItem
     let media: Media
     var showsUpcoming = false
+    var showProviders = false
     var showPrice = false
     var steamPrice: GamePrice?
+    @State private var providers: [WatchProvider] = []
     @State private var listing: AppStoreGame?
 
-    private var query: AppStoreQuery? { showPrice ? AppStoreQuery(media) : nil }
+    private var query: AppStoreQuery? { showPrice && store.enabledPlatforms.contains(.iOS) ? AppStoreQuery(media) : nil }
     private var price: String? {
-        showPrice ? LibraryRules.playlistPrice(steam: steamPrice, apple: listing) : nil
+        showPrice ? LibraryRules.playlistPrice(steam: steamPrice, apple: query == nil ? nil : listing) : nil
     }
 
     @EnvironmentObject private var store: LibraryStore
     @AppStorage(DisplaySettings.showTitlesKey) private var showTitles = DisplaySettings.showTitlesDefault
+
+    private var providerNames: String? {
+        guard showProviders, !providers.isEmpty else { return nil }
+        return providers.map(\.providerName).joined(separator: ", ")
+    }
 
     // How long until a show's next episode ("In 5 days"), or until a movie or game
     // comes out; only within the 30 days that also move it to the top of the Playlist.
@@ -129,6 +145,11 @@ struct PosterCard: View {
                                 .padding(6)
                         }
                     }
+                if showProviders && !providers.isEmpty {
+                    HStack(spacing: 5) {
+                        ForEach(providers) { ProviderLogo(provider: $0, size: 22) }
+                    }
+                }
                 if let price {
                     Text(price)
                         .font(.caption.weight(.semibold).monospacedDigit())
@@ -144,6 +165,12 @@ struct PosterCard: View {
             }
         }
         .buttonStyle(.plain)
+        .task(id: showProviders ? item.key : nil) {
+            providers = []
+            guard showProviders else { return }
+            let logos = await store.playlistProviders(for: item.key)
+            if !Task.isCancelled { providers = logos }
+        }
         .task(id: query) {
             listing = nil
             guard let query else { return }
@@ -152,7 +179,7 @@ struct PosterCard: View {
         }
         .contextMenu { LibraryActions(media: media) }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel([media.title, item.isPinned ? "pinned" : nil, item.isFavorite ? "favorite" : nil, badge, price]
+        .accessibilityLabel([media.title, item.isPinned ? "pinned" : nil, item.isFavorite ? "favorite" : nil, badge, price, providerNames]
             .compactMap { $0 }.joined(separator: ", "))
     }
 

@@ -21,8 +21,10 @@ final class LibraryStore: ObservableObject {
     @Published var enabledTypes: Set<MediaType> {
         didSet { UserDefaults.standard.set(enabledTypes.map(\.rawValue), forKey: Self.enabledTypesKey) }
     }
-    // Providers per item, for Stream, kept for this session.
-    @Published private(set) var providers: [String: [WatchProvider]] = [:]
+    @Published var enabledPlatforms: Set<GamePlatform> {
+        didSet { UserDefaults.standard.set(enabledPlatforms.map(\.rawValue), forKey: Self.platformsKey) }
+    }
+    private var providerCache: [MediaKey: [WatchProvider]] = [:]
     // The user's own GG.deals key, if they added one in Settings.
     @Published private(set) var ggDealsKey: String? = GGDealsKeyStore.load()
     private let priceCache = PriceCache()
@@ -67,6 +69,7 @@ final class LibraryStore: ObservableObject {
     }
 
     private var forward: AnyCancellable?
+    private static let platformsKey = "enabledGamePlatforms"
     private static let enabledTypesKey = "enabledMediaTypes"
     private static let cacheURL = URL.cachesDirectory.appending(path: "metadata.json")
 
@@ -74,6 +77,8 @@ final class LibraryStore: ObservableObject {
         let base = (Bundle.main.object(forInfoDictionaryKey: "VoidAPIBaseURL") as? String)
             .flatMap { $0.hasPrefix("https://") ? URL(string: $0) : nil }
         api = VoidAPI(baseURL: base)
+        let platforms = UserDefaults.standard.stringArray(forKey: Self.platformsKey)
+        enabledPlatforms = Set(platforms?.compactMap(GamePlatform.init(rawValue:)) ?? GamePlatform.allCases)
         let stored = UserDefaults.standard.stringArray(forKey: Self.enabledTypesKey)
         let types = Set((stored ?? MediaType.allCases.map(\.rawValue)).compactMap(MediaType.init(rawValue:)))
         enabledTypes = types.isEmpty ? Set(MediaType.allCases) : types
@@ -248,18 +253,13 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    // MARK: Stream
-
-    // Streaming services for Playlist movies and shows, fetched once per session.
-    func loadProviders(for items: [SyncedItem]) async {
-        for item in items where providers[item.key.recordName] == nil && item.key.type != .game {
-            do {
-                providers[item.key.recordName] = try await api.streamingProviders(item.key.type, id: item.key.id)
-            } catch VoidAPI.Failure.rateLimited {
-                return
-            } catch {
-                continue
-            }
-        }
+    // Fetch only for visible Playlist cards, including caching empty results.
+    func playlistProviders(for key: MediaKey) async -> [WatchProvider] {
+        guard key.type != .game else { return [] }
+        if let cached = providerCache[key] { return cached }
+        guard let results = try? await api.streamingProviders(key.type, id: key.id) else { return [] }
+        let logos = LibraryRules.playlistProviders(results)
+        providerCache[key] = logos
+        return logos
     }
 }

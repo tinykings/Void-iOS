@@ -76,13 +76,15 @@ final class LibraryRulesTests: XCTestCase {
         XCTAssertEqual(LibraryRules.usStreamingProviders(response).map(\.providerName), ["Tubi TV", "Netflix", "Amazon Prime Video", "Hulu"])
     }
 
-    func testGroupingAndDeals() {
-        let netflix = WatchProvider(providerID: 8, providerName: "Netflix", logoPath: nil)
-        let hulu = WatchProvider(providerID: 15, providerName: "Hulu", logoPath: nil)
-        let groups = LibraryRules.groupByProvider([("B", [netflix]), ("A", [netflix, hulu])]) { $0 }
-        XCTAssertEqual(groups.map(\.provider.providerName), ["Netflix", "Hulu"])
-        XCTAssertEqual(groups[0].items, ["A", "B"])
+    func testPlaylistProvidersSkipMissingLogosAndLimitToThree() {
+        let providers = (0...5).map {
+            WatchProvider(providerID: $0, providerName: "Service \($0)", logoPath: $0 == 0 ? nil : $0 == 1 ? "" : "/logo.jpg")
+        }
+        XCTAssertEqual(LibraryRules.playlistProviders(providers).map(\.providerID), [2, 3, 4])
+        XCTAssertTrue(LibraryRules.playlistProviders([]).isEmpty)
+    }
 
+    func testGamePrices() {
         func price(_ amount: String?) -> GamePrice {
             GamePrice(steamAppId: 1, title: "", url: "", currency: "USD", lowestCurrent: amount.map { .init(amount: $0, source: "retail") })
         }
