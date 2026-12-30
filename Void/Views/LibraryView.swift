@@ -145,6 +145,12 @@ struct PosterCard: View {
                                 .padding(6)
                         }
                     }
+                if showTitles {
+                    Text(media.title)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(2)
+                        .foregroundStyle(.primary)
+                }
                 if showProviders && !providers.isEmpty {
                     HStack(spacing: 5) {
                         ForEach(providers) { ProviderLogo(provider: $0, size: 22) }
@@ -155,12 +161,6 @@ struct PosterCard: View {
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(Color.voidCyan)
                         .lineLimit(1).minimumScaleFactor(0.8)
-                }
-                if showTitles {
-                    Text(media.title)
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(2)
-                        .foregroundStyle(.primary)
                 }
             }
         }
