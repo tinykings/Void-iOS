@@ -95,10 +95,14 @@ struct ContentView: View {
     // On an open Duo the status bar moves to the side, leaving the grid
     // flush with the rounded top corners. Let this clearance scroll away.
     private func topMargin(in geometry: GeometryProxy) -> CGFloat {
+        #if VOID_PRE_IOS_27_SDK
+        return 0
+        #else
         guard #available(iOS 27.0, *), geometry.safeAreaInsets.top == 0,
               let radii = geometry.concentricCornerRadii else { return 0 }
         // The grid already sits 16 points in from the sides.
         return max(radii.topLeading, radii.topTrailing) > 0 ? 24 : 0
+        #endif
     }
 
     // A new library starts on Search. A first sync may still be bringing one in from
@@ -119,6 +123,9 @@ struct ContentView: View {
 private extension View {
     // Keep the same presentation across folds so an active search survives resizing.
     @ViewBuilder func detectHinge(_ hasHinge: Binding<Bool>) -> some View {
+        #if VOID_NO_HINGE_SDK
+        self
+        #else
         if #available(iOS 27.1, *) {
             onHingeChange(isEnabled: !hasHinge.wrappedValue) { _, context in
                 if context.hinge != nil { hasHinge.wrappedValue = true }
@@ -126,6 +133,7 @@ private extension View {
         } else {
             self
         }
+        #endif
     }
 }
 

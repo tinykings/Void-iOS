@@ -90,6 +90,7 @@ struct MediaBrowser<Content: View>: View {
 
     // A partially folded display can reserve a strip along the center of the window.
     private func dividerWidth(in geometry: GeometryProxy) -> CGFloat {
+        #if !VOID_NO_HINGE_SDK
         if #available(iOS 27.1, *),
            let division = geometry.reservedRegions(kind: .division).first(where: {
                $0.frame.height > $0.frame.width && $0.frame.minX <= geometry.size.width / 2
@@ -97,6 +98,7 @@ struct MediaBrowser<Content: View>: View {
            }) {
             return max(1, division.frame.width)
         }
+        #endif
         return 1
     }
 

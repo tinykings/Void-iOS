@@ -234,6 +234,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				VOID_API_BASE_URL = "https://void-game-api.ryan-inslee.workers.dev";
 				VOID_CLOUDKIT_ENVIRONMENT = Development;
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*26.*]" = "$(inherited) VOID_PRE_IOS_27_SDK VOID_NO_HINGE_SDK";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.0*]" = "$(inherited) VOID_NO_HINGE_SDK";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -263,6 +265,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				VOID_API_BASE_URL = "https://void-game-api.ryan-inslee.workers.dev";
 				VOID_CLOUDKIT_ENVIRONMENT = Production;
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*26.*]" = "$(inherited) VOID_PRE_IOS_27_SDK VOID_NO_HINGE_SDK";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.0*]" = "$(inherited) VOID_NO_HINGE_SDK";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
