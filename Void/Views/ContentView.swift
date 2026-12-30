@@ -72,10 +72,8 @@ struct ContentView: View {
         .fullScreenCover(isPresented: hasHinge ? $showSearch : .constant(false)) { SearchView(fullScreen: true) }
         .fullScreenCover(isPresented: hasHinge ? $showSettings : .constant(false)) { SettingsView() }
         .task { await openSearchIfEmpty() }
-        .onChange(of: store.showsDeals) { _, visible in
-            if special == .deals && !visible { special = nil }
-        }
         .onChange(of: store.enabledTypes) { _, types in
+            if special == .deals && !types.contains(.game) { special = nil }
             if (special == .stream || special == .recommendations) && !types.contains(.movie) && !types.contains(.tv) { special = nil }
             if let current = filter, !types.contains(current) { filter = nil }
         }
@@ -90,7 +88,7 @@ struct ContentView: View {
         LibraryControls(
             vertical: vertical, list: $list, filter: $filter, favoritesOnly: $favoritesOnly,
             special: $special, showSearch: $showSearch, showSettings: $showSettings,
-            enabledTypes: store.enabledTypes, showsDeals: store.showsDeals,
+            enabledTypes: store.enabledTypes,
             selection: .init(list: list, filter: filter, favoritesOnly: favoritesOnly,
                              special: special, showSearch: showSearch, showSettings: showSettings)
         )
@@ -145,7 +143,6 @@ private struct LibraryControls: View, Equatable {
     @Binding var showSearch: Bool
     @Binding var showSettings: Bool
     let enabledTypes: Set<MediaType>
-    let showsDeals: Bool
     @Namespace private var segment
 
     // Snapshot values rather than comparing bindings, which both read the latest state.
@@ -160,13 +157,14 @@ private struct LibraryControls: View, Equatable {
     let selection: Selection
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.vertical == rhs.vertical && lhs.selection == rhs.selection && lhs.enabledTypes == rhs.enabledTypes && lhs.showsDeals == rhs.showsDeals
+        lhs.vertical == rhs.vertical && lhs.selection == rhs.selection && lhs.enabledTypes == rhs.enabledTypes
     }
 
     // MARK: - Navigation
 
     private var types: [MediaType] { MediaType.allCases.filter(enabledTypes.contains) }
     private var showsStream: Bool { enabledTypes.contains(.movie) || enabledTypes.contains(.tv) }
+    private var showsDeals: Bool { enabledTypes.contains(.game) }
     private var clearsOnTap: Bool { special != nil || favoritesOnly }
 
     private var status: String {

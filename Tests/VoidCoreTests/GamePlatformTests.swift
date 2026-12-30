@@ -27,13 +27,14 @@ final class GamePlatformTests: XCTestCase {
     func testAppleMatchesExcludeCompanionsAndAmbiguousEditions() throws {
         let data = Data(#"""
         [
-          {"kind":"software","primaryGenreId":6014,"trackId":1,"trackName":"Game","formattedPrice":"$4.99","artistName":"Studio"},
+          {"kind":"software","primaryGenreId":6014,"trackId":1,"trackName":"Game","price":4.99,"formattedPrice":"$4.99","artistName":"Studio"},
           {"kind":"software","primaryGenreId":6014,"trackId":2,"trackName":"Game+"},
           {"kind":"software","primaryGenreId":6006,"trackId":3,"trackName":"Game"}
         ]
         """#.utf8)
         let results = try JSONDecoder().decode([AppStoreGame].self, from: data)
         XCTAssertEqual(AppStoreGame.match(results, for: .search("game"))?.formattedPrice, "$4.99")
+        XCTAssertEqual(AppStoreGame.match(results, for: .lookup(1))?.price, 4.99)
         XCTAssertEqual(AppStoreGame.match(results, for: .lookup(2))?.trackName, "Game+")
         XCTAssertNil(AppStoreGame.match(results, for: .lookup(2))?.formattedPrice)
         XCTAssertNil(AppStoreGame.match(results, for: .lookup(3)))

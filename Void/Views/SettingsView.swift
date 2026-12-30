@@ -15,6 +15,8 @@ struct SettingsView: View {
     @State private var checkingKey = false
     @Environment(\.openURL) private var openURL
 
+    private enum Destination: Hashable { case deals }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -61,6 +63,16 @@ struct SettingsView: View {
 
                 if store.enabledTypes.contains(.game) {
                     Section {
+                        NavigationLink(value: Destination.deals) {
+                            Label("Playlist Prices", systemImage: "tag")
+                        }
+                    } header: {
+                        Text("Deals")
+                    } footer: {
+                        Text("See current Steam and App Store prices for enabled platforms, cheapest first.")
+                    }
+
+                    Section {
                         ForEach(GamePlatform.allCases, id: \.self) { platform in
                             Toggle(platform.rawValue, isOn: Binding(
                                 get: { store.enabledPlatforms.contains(platform) },
@@ -72,9 +84,9 @@ struct SettingsView: View {
                     } header: {
                         Text("Game Platforms")
                     } footer: {
-                        Text("Search and Trending show games on any selected platform. Saved games stay in your library. Deals requires Steam.")
+                        Text("Search and Trending show games on any selected platform. Saved games stay in your library.")
                     }
-                    if store.showsDeals { ggDealsSection }
+                    ggDealsSection
                 }
 
                 Section {
@@ -147,6 +159,12 @@ struct SettingsView: View {
                         .font(.footnote).foregroundStyle(Color.voidSilver)
                 }
             }
+            .navigationDestination(for: Destination.self) { destination in
+                switch destination {
+                case .deals: DealsView().environment(\.openDetails, nil).voidScreen()
+                }
+            }
+            .voidRoutes()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

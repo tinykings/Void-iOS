@@ -42,6 +42,7 @@ struct AppStoreGame: Decodable, Sendable {
     let trackName: String
     let artistName: String?
     let formattedPrice: String?
+    let price: Double?
     let primaryGenreId: Int
     let kind: String
 

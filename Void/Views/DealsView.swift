@@ -1,116 +1,140 @@
 import SwiftUI
 
-// Current prices for the games on your Playlist that you haven't bought, cheapest first.
-// Steam games only: GG.deals prices are looked up by Steam App ID.
+// Each enabled storefront gets its own offer, sorted together in USD.
 struct DealsView: View {
     @EnvironmentObject private var store: LibraryStore
-    @State private var prices: [Int: GamePrice] = [:]
-    @State private var loading = false
-    @State private var message: String?
     @Environment(\.openURL) private var openURL
+    @State private var offers: [Offer] = []
+    @State private var loading = false
+    @State private var messages: [String] = []
 
-    private struct Game {
-        var media: Media
-        var appID: Int?
+    private struct Offer: Identifiable {
+        let media: Media
+        let seller: String
+        let label: String
+        let amount: Double
+        let formatted: String
+        let url: URL?
+        var id: String { media.key.recordName + "." + seller }
     }
 
-    private struct Deal {
-        var media: Media
-        var price: GamePrice
+    private struct Request: Equatable {
+        let keys: [MediaKey]
+        let platforms: Set<GamePlatform>
     }
 
     private var playlistGames: [SyncedItem] { store.entries(.playlist, type: .game) }
-
-    private var games: [Game] {
-        playlistGames.map { item in
-            let media = store.media(for: item)
-            return Game(media: media, appID: LibraryRules.steamAppID(media))
-        }
-    }
-
-    private var appIDs: [Int] { games.compactMap { $0.appID } }
-
-    private var deals: [Deal] {
-        var found: [(item: Media, price: GamePrice)] = []
-        for game in games {
-            if let id = game.appID, let price = prices[id], price.lowestCurrent != nil {
-                found.append((item: game.media, price: price))
-            }
-        }
-        return LibraryRules.sortDeals(found) { $0.title }.map { Deal(media: $0.item, price: $0.price) }
-    }
-
-    private var unpriced: [Game] {
-        games.filter { game in game.appID.map { prices[$0] == nil } ?? true }
+    private var platforms: Set<GamePlatform> { store.enabledPlatforms.intersection([.steam, .iOS]) }
+    private var unpriced: [SyncedItem] {
+        let priced = Set(offers.map(\.media.key))
+        return playlistGames.filter { !priced.contains($0.key) }
     }
 
     var body: some View {
         List {
-            if games.isEmpty {
+            if platforms.isEmpty {
+                Text("Enable Steam or iOS in Settings → Game Platforms to see prices.")
+                    .listRowBackground(Color.voidSurface)
+            } else if playlistGames.isEmpty {
                 Text("Add games to your Playlist to see their prices.")
                     .foregroundStyle(Color.voidSilver).listRowBackground(Color.voidSurface)
             }
-            ForEach(deals, id: \.media.key) { deal in
-                HStack(spacing: 12) {
-                    MediaLink(media: deal.media) {
-                        HStack(spacing: 12) {
-                            PosterImage(path: deal.media.posterPath, size: "w185")
-                                .frame(width: 36, height: 54)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(deal.media.title).font(.subheadline.weight(.semibold))
-                                Text(deal.price.lowestCurrent?.source == "keyshop" ? "KEYSHOP" : "RETAIL")
-                                    .font(.voidLabel).foregroundStyle(Color.voidSilver)
-                            }
-                            Spacer()
-                            Text(LibraryRules.formatPrice(deal.price) ?? "").font(.headline).foregroundStyle(Color.voidCyan)
+            ForEach(offers) { offer in
+                MediaLink(media: offer.media) {
+                    HStack(spacing: 12) {
+                        PosterImage(path: offer.media.posterPath, size: "w185")
+                            .frame(width: 36, height: 54)
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(offer.media.title).font(.subheadline.weight(.semibold))
+                            Text(offer.label).font(.voidLabel).foregroundStyle(Color.voidSilver)
                         }
+                        Spacer()
+                        Text(offer.formatted).font(.headline).foregroundStyle(Color.voidCyan)
                     }
                 }
                 .listRowBackground(Color.voidSurface)
                 .swipeActions {
-                    if let url = URL(string: deal.price.url), url.scheme == "https" {
-                        Button { openURL(url) } label: { Label("GG.deals", systemImage: "arrow.up.right") }.tint(.voidCyan)
+                    if let url = offer.url, url.scheme == "https" {
+                        Button { openURL(url) } label: { Label(offer.seller, systemImage: "arrow.up.right") }.tint(.voidCyan)
                     }
                 }
             }
-            if !unpriced.isEmpty && !loading {
-                Section("Not on Steam or no price") {
-                    ForEach(unpriced, id: \.media.key) { game in
-                        MediaLink(media: game.media) { Text(game.media.title) }
+            if !platforms.isEmpty && !unpriced.isEmpty && !loading {
+                Section("No price available") {
+                    ForEach(unpriced, id: \.key) { item in
+                        MediaLink(media: store.media(for: item)) { Text(item.title) }
                             .listRowBackground(Color.voidSurface)
                     }
                 }
             }
             if loading { ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
-            if let message { Text(message).font(.footnote).foregroundStyle(Color.voidSilver).listRowBackground(Color.clear) }
-            Section {
-                Text("Steam games only. Prices in USD from GG.deals. Swipe a game to open its deals.")
+            ForEach(messages, id: \.self) { message in
+                Text(message).font(.footnote).foregroundStyle(Color.voidSilver).listRowBackground(Color.clear)
+            }
+            if !offers.isEmpty {
+                Text("US prices from GG.deals and the App Store. Swipe a price to open the listing.")
                     .font(.caption2).foregroundStyle(Color.voidSilver).listRowBackground(Color.clear)
             }
         }
         .navigationTitle("Deals")
         .refreshable { await load() }
-        // Keyed by the Playlist, not the app IDs: filling in details changes the IDs, and
-        // load() already prices the ones it finds.
-        .task(id: playlistGames.map(\.key.recordName)) { await load() }
+        .task(id: Request(keys: playlistGames.map(\.key), platforms: platforms)) { await load() }
     }
 
     @MainActor private func load() async {
-        guard !playlistGames.isEmpty else { return }
+        let items = playlistGames
+        let enabled = platforms
+        offers = []
+        messages = []
+        guard !items.isEmpty, !enabled.isEmpty else { return }
         loading = true
         defer { loading = false }
-        // Games imported or added on the website have no Steam app ID until their
-        // details are on this device.
-        await store.fillMissingGameDetails(playlistGames)
-        let ids = appIDs
-        guard !ids.isEmpty else { return }
-        do {
-            let found = try await store.prices.steamPrices(ids)
-            prices = Dictionary(found.map { ($0.steamAppId, $0) }, uniquingKeysWith: { a, _ in a })
-            message = nil
-        } catch {
-            message = error.localizedDescription
+        await store.fillMissingGameDetails(items)
+        guard !Task.isCancelled else { return }
+        let games = items.map { store.media(for: $0) }
+        if enabled.contains(.steam) {
+            let ids = games.compactMap(LibraryRules.steamAppID)
+            if !ids.isEmpty {
+                do {
+                    let found = try await store.prices.steamPrices(ids)
+                    guard !Task.isCancelled else { return }
+                    let prices = Dictionary(found.map { ($0.steamAppId, $0) }, uniquingKeysWith: { a, _ in a })
+                    for game in games {
+                        guard let id = LibraryRules.steamAppID(game), let price = prices[id],
+                              let lowest = price.lowestCurrent, let amount = Double(lowest.amount),
+                              let formatted = LibraryRules.formatPrice(price) else { continue }
+                        add(Offer(media: game, seller: "GG.deals",
+                                  label: lowest.source == "keyshop" ? "STEAM · KEYSHOP" : "STEAM · RETAIL",
+                                  amount: amount, formatted: formatted, url: URL(string: price.url)))
+                    }
+                } catch {
+                    if !Task.isCancelled { messages.append(error.localizedDescription) }
+                }
+            }
+        }
+        guard enabled.contains(.iOS) else { return }
+        for game in games {
+            guard !Task.isCancelled else { return }
+            guard let query = AppStoreQuery(game) else { continue }
+            do {
+                guard let listing = try await store.api.appStoreGame(for: query),
+                      let amount = listing.price, amount >= 0, let formatted = listing.formattedPrice else { continue }
+                guard !Task.isCancelled else { return }
+                add(Offer(media: game, seller: "App Store", label: "APP STORE", amount: amount,
+                          formatted: formatted, url: listing.url))
+            } catch {
+                if !Task.isCancelled { messages.append("App Store prices unavailable. Pull to refresh.") }
+                break
+            }
+        }
+    }
+
+    private func add(_ offer: Offer) {
+        offers.append(offer)
+        offers.sort {
+            if $0.amount != $1.amount { return $0.amount < $1.amount }
+            return $0.media.title.localizedCompare($1.media.title) == .orderedAscending
         }
     }
 }

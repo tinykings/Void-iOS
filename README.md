@@ -12,8 +12,8 @@ An iPhone app with a companion website, synced through your private iCloud.
   to the Playlist on its own, once per episode, and stays until you mark it played.
 - **Stream.** Which US subscription services carry what's on your Playlist, the services
   covering the most first, to help pick what to subscribe to.
-- **Deals.** Current prices for the Playlist games you haven't bought, cheapest first
-  (Steam games only).
+- **Deals.** Current Playlist game prices, cheapest first. On iPhone, open Deals from the
+  library filter or Settings for Steam and US App Store prices. The web shows Steam prices.
 - **Search** movies and shows (TMDB) and games (IGDB) together; details with cast,
   seasons, trailers, streaming services, How Long to Beat and Steam game prices.
 - **Game Platforms (iPhone).** Filter Search and Trending by Steam, Nintendo Switch,

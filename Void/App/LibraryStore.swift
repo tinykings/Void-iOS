@@ -24,7 +24,6 @@ final class LibraryStore: ObservableObject {
     @Published var enabledPlatforms: Set<GamePlatform> {
         didSet { UserDefaults.standard.set(enabledPlatforms.map(\.rawValue), forKey: Self.platformsKey) }
     }
-    var showsDeals: Bool { enabledTypes.contains(.game) && enabledPlatforms.contains(.steam) }
 
     // Providers per item, for Stream, kept for this session.
     @Published private(set) var providers: [String: [WatchProvider]] = [:]
