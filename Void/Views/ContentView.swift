@@ -16,6 +16,41 @@ struct ContentView: View {
     enum Special { case recommendations }
 
     var body: some View {
+        GeometryReader { geometry in
+            let inset = geometry.safeAreaInsets.trailing
+            let railWidth = max(76, inset)
+            browser
+                .padding(.trailing, hasHinge ? railWidth - inset : 0)
+                .overlay {
+                    if hasHinge {
+                        // Leave the top of the rail for system indicators and Close.
+                        ScrollView(.vertical) {
+                            navigationControls(vertical: true)
+                                .padding(.trailing, 12)
+                                .frame(width: railWidth)
+                                .frame(minHeight: max(0, geometry.size.height - 124))
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .frame(width: railWidth)
+                        .padding(.top, 124)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                        .ignoresSafeArea(.container, edges: .trailing)
+                    }
+                }
+        }
+        .detectHinge($hasHinge)
+        .sheet(isPresented: hasHinge ? .constant(false) : $showSearch) { SearchView() }
+        .sheet(isPresented: hasHinge ? .constant(false) : $showSettings) { SettingsView() }
+        .fullScreenCover(isPresented: hasHinge ? $showSearch : .constant(false)) { SearchView(fullScreen: true) }
+        .fullScreenCover(isPresented: hasHinge ? $showSettings : .constant(false)) { SettingsView() }
+        .task { await openSearchIfEmpty() }
+        .onChange(of: store.enabledTypes) { _, types in
+            if special == .recommendations && !types.contains(.movie) && !types.contains(.tv) { special = nil }
+            if let current = filter, !types.contains(current) { filter = nil }
+        }
+    }
+
+    private var browser: some View {
         MediaBrowser(selection: $details) { geometry in
             Group {
                 switch special {
@@ -26,8 +61,8 @@ struct ContentView: View {
                 }
             }
             .contentMargins(.top, topMargin(in: geometry), for: .scrollContent)
-            .safeAreaInset(edge: .bottom, spacing: usesRail(geometry) ? 0 : nil) {
-                if !usesRail(geometry) {
+            .safeAreaInset(edge: .bottom, spacing: hasHinge ? 0 : nil) {
+                if !hasHinge {
                     navigationControls(vertical: false)
                         // Borrow at most 12 points from the bottom safe area, but
                         // never the last 20 points reserved for the home indicator.
@@ -51,34 +86,6 @@ struct ContentView: View {
             .toolbar(.hidden, for: .navigationBar)
             .voidScreen()
         }
-        .overlay {
-            GeometryReader { geometry in
-                if usesRail(geometry) {
-                    // Keep the controls below the system indicators and detail close button.
-                    navigationControls(vertical: true)
-                        .padding(.trailing, 12)
-                        .frame(width: geometry.safeAreaInsets.trailing)
-                        .padding(.top, 124)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                        .ignoresSafeArea(.container, edges: .trailing)
-                }
-            }
-        }
-        .detectHinge($hasHinge)
-        .sheet(isPresented: hasHinge ? .constant(false) : $showSearch) { SearchView() }
-        .sheet(isPresented: hasHinge ? .constant(false) : $showSettings) { SettingsView() }
-        .fullScreenCover(isPresented: hasHinge ? $showSearch : .constant(false)) { SearchView(fullScreen: true) }
-        .fullScreenCover(isPresented: hasHinge ? $showSettings : .constant(false)) { SettingsView() }
-        .task { await openSearchIfEmpty() }
-        .onChange(of: store.enabledTypes) { _, types in
-            if special == .recommendations && !types.contains(.movie) && !types.contains(.tv) { special = nil }
-            if let current = filter, !types.contains(current) { filter = nil }
-        }
-    }
-
-    private func usesRail(_ geometry: GeometryProxy) -> Bool {
-        hasHinge && geometry.size.width >= 640 && geometry.safeAreaInsets.trailing >= 76
-            && geometry.size.height >= 460
     }
 
     private func navigationControls(vertical: Bool) -> some View {
