@@ -246,11 +246,11 @@ function renderDetails() {
   }
 }
 
-// Seasons, trailers and cast sit below the streaming line, in #details-extra. renderDetails rebuilds the top
+// Store listings, seasons, trailers and cast sit below the streaming line, in #details-extra. renderDetails rebuilds the top
 // on every sync, so they're built once per opening and a playing trailer keeps playing.
 // Each has its own slot, in this order, since cast can load before or after the rest.
 const extra = $("#details-extra");
-const SLOTS = ["Seasons", "Trailers", "Cast"];
+const SLOTS = ["App Store · US", "Seasons", "Trailers", "Cast"];
 function resetExtra() {
   extra.replaceChildren(...SLOTS.map(() => element("div")));
 }
@@ -259,6 +259,16 @@ function section(title) {
   node.append(element("h3", "label", title));
   extra.children[SLOTS.indexOf(title)].replaceChildren(node);
   return node;
+}
+
+function renderAppStore(listing) {
+  const box = section("App Store · US");
+  const link = element("a", null, `${listing.title} · ${listing.price || "View"} ↗`);
+  link.href = listing.url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  box.append(link);
+  if (listing.developer) box.append(element("p", "hint", listing.developer));
 }
 
 function renderTrailers(videos) {
@@ -379,7 +389,10 @@ async function openDetails(media) {
       saveDetails();
     }
     renderDetails();
-    if (media.mediaType !== "game") {
+    if (media.mediaType === "game") {
+      const listing = await site.api.appStoreGame(full);
+      if (listing && openMedia === opened) renderAppStore(listing);
+    } else {
       const providers = await site.api.providers(media.mediaType, media.id);
       if (openMedia !== opened) return;
       openExtra = { ...openExtra, providers };

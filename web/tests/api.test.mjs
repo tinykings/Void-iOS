@@ -74,3 +74,34 @@ test("credits and season", async () => {
     { id: 10, name: "Pilot", overview: "Begins.", airDate: "2020-01-01", episodeNumber: 1, stillPath: "/s.jpg" },
   ]);
 });
+
+const app = { kind: "software", primaryGenreId: 6014, trackId: 42, trackName: "Balatro", artistName: "Playstack", formattedPrice: "$5.99" };
+
+test("App Store ID takes precedence over title and only the requested game matches", async () => {
+  const { api, asked } = fakeApi({ "/lookup": { results: [{ ...app, trackId: 43 }, app] } });
+  const game = fromGame({ id: 1, title: "Other name", app_store_id: 42 });
+  assert.deepEqual(await api.appStoreGame(game), {
+    title: "Balatro", developer: "Playstack", price: "$5.99", url: "https://apps.apple.com/us/app/id42",
+  });
+  assert.deepEqual(asked, ["https://itunes.apple.com/lookup?country=us&id=42"]);
+  assert.equal(await api.appStoreGame({ ...game, appStoreID: 44 }), null);
+});
+
+test("App Store title search excludes non-games and ambiguous editions", async () => {
+  const results = [null, { ...app, primaryGenreId: 6000 }, { ...app, kind: "song" }, { ...app, trackName: "Balatro+" }];
+  const { api, asked } = fakeApi({ "/search": { results } });
+  const game = fromGame({ id: 1, title: "balatro", platforms: ["iOS"] });
+  assert.equal(await api.appStoreGame(game), null);
+  assert.equal(asked[0], "https://itunes.apple.com/search?country=us&entity=software&limit=15&term=balatro");
+  results.push(app);
+  assert.equal((await api.appStoreGame(game)).title, "Balatro");
+  results.push({ ...app, trackId: 43 });
+  assert.equal(await api.appStoreGame(game), null);
+});
+
+test("other platforms and movies never send titles to Apple", async () => {
+  const { api, asked } = fakeApi({});
+  assert.equal(await api.appStoreGame(fromGame({ id: 1, platforms: ["PC"], app_store_id: -1 })), null);
+  assert.equal(await api.appStoreGame({ mediaType: "movie", appStoreID: 42 }), null);
+  assert.deepEqual(asked, []);
+});

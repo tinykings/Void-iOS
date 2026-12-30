@@ -60,6 +60,26 @@ export function createApi({ fetcher = (...args) => globalThis.fetch(...args), ba
       const data = await get("/api/games/search", { q: query });
       return (Array.isArray(data) ? data : []).map(fromGame).filter(Boolean);
     },
+    async appStoreGame(game) {
+      if (game.mediaType !== "game") return null;
+      const id = game.appStoreID;
+      const title = game.title?.trim();
+      if (!id && (!game.platforms?.includes("iOS") || !title)) return null;
+      const data = id
+        ? await get("https://itunes.apple.com/lookup", { country: "us", id })
+        : await get("https://itunes.apple.com/search", { country: "us", entity: "software", limit: 15, term: title });
+      // Match AppStoreGame.swift. A title search must identify a single edition.
+      const matches = (data.results ?? []).filter(app =>
+        app?.kind === "software" && app.primaryGenreId === 6014 &&
+        Number.isSafeInteger(app.trackId) && app.trackId > 0 && typeof app.trackName === "string" &&
+        (id ? app.trackId === id : app.trackName.toLowerCase() === title.toLowerCase()));
+      if (matches.length !== 1) return null;
+      const app = matches[0];
+      return {
+        title: app.trackName, developer: app.artistName, price: app.formattedPrice,
+        url: `https://apps.apple.com/us/app/id${app.trackId}`,
+      };
+    },
     async details({ source, mediaType, id }) {
       if (mediaType === "game") {
         if (source !== "igdb") throw new ApiError(404);
@@ -132,6 +152,7 @@ export function fromGame(raw) {
     popularity: raw.popularity || 0,
     status: null, nextAirDate: null,
     genres: Array.isArray(raw.genres) ? raw.genres.filter(genre => typeof genre === "string") : [],
+    appStoreID: Number.isSafeInteger(raw.app_store_id) && raw.app_store_id > 0 ? raw.app_store_id : null,
     platforms: Array.isArray(raw.platforms) ? raw.platforms.filter(p => typeof p === "string") : [],
     videos: trailers(raw.videos),
     seasons: [],
