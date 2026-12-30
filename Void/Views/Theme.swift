@@ -197,7 +197,7 @@ struct PosterImage: View {
         Color.voidSurface
             .overlay {
                 let url = ImageURL.make(path, size: size)
-                if size == "w342", let url {
+                if size == "w342" || size == "w92", let url {
                     Group {
                         if let cover, cover.url == url {
                             Image(uiImage: cover.image).resizable().scaledToFill()

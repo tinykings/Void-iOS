@@ -24,23 +24,26 @@ final class LibraryStore: ObservableObject {
     @Published var enabledPlatforms: Set<GamePlatform> {
         didSet { UserDefaults.standard.set(enabledPlatforms.map(\.rawValue), forKey: Self.platformsKey) }
     }
-    private var providerCache: [MediaKey: [WatchProvider]] = [:]
+    private lazy var providers = PlaylistLookup<MediaKey, [WatchProvider]> { [api] key in
+        let results = try await api.streamingProviders(key.type, id: key.id)
+        return results.isEmpty ? nil : results
+    }
+
+    func streamingProviders(for key: MediaKey, retry: Bool = false) async -> [WatchProvider] {
+        guard key.type != .game else { return [] }
+        return await providers.value(for: key, retry: retry) ?? []
+    }
+
     // The user's own GG.deals key, if they added one in Settings.
     @Published private(set) var ggDealsKey: String? = GGDealsKeyStore.load()
     private let priceCache = PriceCache()
 
-    private var appleListings: [AppStoreQuery: (game: AppStoreGame?, expires: Date)] = [:]
+    private lazy var appleListings = PlaylistLookup<AppStoreQuery, AppStoreGame> { [api] query in
+        try await api.appStoreGame(for: query)
+    }
 
-    func appStoreListing(_ query: AppStoreQuery) async -> AppStoreGame? {
-        if let cached = appleListings[query], cached.expires > Date() { return cached.game }
-        do {
-            let game = try await api.appStoreGame(for: query)
-            let lifetime = game == nil ? PriceCache.missLifetime : PriceCache.priceLifetime
-            appleListings[query] = (game, Date().addingTimeInterval(lifetime))
-            return game
-        } catch {
-            return nil
-        }
+    func appStoreListing(_ query: AppStoreQuery, retry: Bool = false) async -> AppStoreGame? {
+        await appleListings.value(for: query, retry: retry)
     }
 
     // Prices with the user's own key when there is one, else through the Worker.
@@ -243,7 +246,7 @@ final class LibraryStore: ObservableObject {
         }
         let api = api
         var start = 0
-        while start < missing.count {
+        while start < missing.count && !Task.isCancelled {
             let batch = missing[start..<min(start + batchSize, missing.count)].map(\.key)
             start += batchSize
             var limited = false
@@ -263,15 +266,5 @@ final class LibraryStore: ObservableObject {
             }
             if limited { return }
         }
-    }
-
-    // Fetch only for visible Playlist cards, including caching empty results.
-    func playlistProviders(for key: MediaKey) async -> [WatchProvider] {
-        guard key.type != .game else { return [] }
-        if let cached = providerCache[key] { return cached }
-        guard let results = try? await api.streamingProviders(key.type, id: key.id) else { return [] }
-        let logos = LibraryRules.playlistProviders(results)
-        providerCache[key] = logos
-        return logos
     }
 }

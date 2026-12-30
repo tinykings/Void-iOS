@@ -108,10 +108,10 @@ struct DetailsView: View {
             }
         } else {
             async let credits = try? api.credits(key.type, id: key.id)
-            async let streams = try? api.streamingProviders(key.type, id: key.id)
+            async let streams = store.streamingProviders(for: key)
             async let rating = try? api.contentRating(key.type, id: key.id)
             cast = Array((await credits ?? []).prefix(20))
-            providers = await streams ?? []
+            providers = await streams
             contentRating = await rating ?? nil
         }
     }

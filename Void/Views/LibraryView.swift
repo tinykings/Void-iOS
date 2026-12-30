@@ -9,6 +9,8 @@ struct LibraryView: View {
 
     @AppStorage(DisplaySettings.showStreamingProvidersKey) private var showStreamingProviders = false
     @AppStorage(DisplaySettings.showGamePricesKey) private var showGamePrices = false
+    @State private var refreshID = 0
+    @State private var preparedGames: LookupRequest<[MediaKey]>?
     @State private var steamPrices: [Int: GamePrice] = [:]
 
     private var isPlaylist: Bool { list == .playlist && !favoritesOnly }
@@ -17,6 +19,15 @@ struct LibraryView: View {
 
     private var pricedGames: [SyncedItem] {
         showsPrices ? items.filter { $0.key.type == .game } : []
+    }
+
+    // Wait for the initial metadata batch, then react to IDs learned later,
+    // including updates from Details while the grid stays on screen.
+    private var steamIDs: [Int] {
+        guard showsSteam else { return [] }
+        let games = pricedGames
+        guard preparedGames == LookupRequest(key: games.map(\.key), refreshID: refreshID) else { return [] }
+        return games.compactMap { LibraryRules.steamAppID(store.media(for: $0)) }.sorted()
     }
 
     private var title: String { favoritesOnly ? "Favorites" : list == .playlist ? "Playlist" : "History" }
@@ -35,7 +46,7 @@ struct LibraryView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10, alignment: .top)], spacing: 14) {
                         ForEach(items, id: \.key) { item in
                             let media = store.media(for: item)
-                            PosterCard(item: item, media: media, showsUpcoming: list == .playlist,
+                            PosterCard(item: item, media: media, refreshID: refreshID, showsUpcoming: list == .playlist,
                                        singleLineTitle: isPlaylist && (showStreamingProviders || showGamePrices),
                                        showProviders: isPlaylist && showStreamingProviders && item.key.type != .game,
                                        showPrice: showsPrices && item.key.type == .game,
@@ -50,29 +61,32 @@ struct LibraryView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .task(id: PriceRequest(keys: pricedGames.map(\.key), steam: showsSteam)) { await loadPrices() }
+        .task(id: LookupRequest(key: pricedGames.map(\.key), refreshID: refreshID)) {
+            let games = pricedGames
+            let request = LookupRequest(key: games.map(\.key), refreshID: refreshID)
+            await store.fillMissingGameDetails(games)
+            if !Task.isCancelled { preparedGames = request }
+        }
+        .task(id: LookupRequest(key: steamIDs, refreshID: refreshID)) {
+            let ids = steamIDs
+            guard !ids.isEmpty else { return }
+            let prices = store.prices
+            let found: [GamePrice]
+            do {
+                found = try await prices.steamPrices(ids)
+            } catch {
+                // One failed batch shouldn't hide other games' valid cached prices.
+                let cached = await prices.cache.prices(ids)
+                found = cached.values.compactMap { $0 }
+            }
+            guard !Task.isCancelled else { return }
+            steamPrices = Dictionary(found.map { ($0.steamAppId, $0) }, uniquingKeysWith: { a, _ in a })
+        }
         .refreshable {
             await store.refresh()
-            await loadPrices()
+            refreshID += 1
         }
         .navigationTitle(title)
-    }
-
-    private struct PriceRequest: Equatable {
-        let keys: [MediaKey]
-        let steam: Bool
-    }
-
-    // Batch Steam IDs across the grid. Apple lookups run only for visible cards.
-    private func loadPrices() async {
-        let games = pricedGames
-        guard !games.isEmpty else { return }
-        await store.fillMissingGameDetails(games)
-        guard showsSteam, !Task.isCancelled else { return }
-        let ids = games.compactMap { LibraryRules.steamAppID(store.media(for: $0)) }
-        let found = (try? await store.prices.steamPrices(ids)) ?? []
-        guard !Task.isCancelled else { return }
-        steamPrices = Dictionary(found.map { ($0.steamAppId, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
     private var emptyState: some View {
@@ -91,9 +105,15 @@ struct LibraryView: View {
     }
 }
 
+private struct LookupRequest<Key: Equatable>: Equatable {
+    let key: Key
+    let refreshID: Int
+}
+
 struct PosterCard: View {
     let item: SyncedItem
     let media: Media
+    let refreshID: Int
     var showsUpcoming = false
     var singleLineTitle = false
     var showProviders = false
@@ -157,6 +177,7 @@ struct PosterCard: View {
                     HStack(spacing: 5) {
                         ForEach(providers) { ProviderLogo(provider: $0, size: 22) }
                     }
+                    .id(refreshID)
                 }
                 if let price {
                     Text(price)
@@ -167,16 +188,15 @@ struct PosterCard: View {
             }
         }
         .buttonStyle(.plain)
-        .task(id: showProviders ? item.key : nil) {
-            providers = []
+        .task(id: LookupRequest(key: showProviders ? item.key : nil, refreshID: refreshID)) {
             guard showProviders else { return }
-            let logos = await store.playlistProviders(for: item.key)
-            if !Task.isCancelled { providers = logos }
+            let results = await store.streamingProviders(for: item.key, retry: true)
+            if !Task.isCancelled { providers = LibraryRules.playlistProviders(results) }
         }
-        .task(id: query) {
+        .task(id: LookupRequest(key: query, refreshID: refreshID)) {
             listing = nil
             guard let query else { return }
-            let result = await store.appStoreListing(query)
+            let result = await store.appStoreListing(query, retry: true)
             if !Task.isCancelled { listing = result }
         }
         .contextMenu { LibraryActions(media: media) }
