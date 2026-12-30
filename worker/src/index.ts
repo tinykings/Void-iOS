@@ -257,6 +257,21 @@ const getSteamAppIdFromUrl = (value: string | undefined) => {
   }
 };
 
+export const getAppStoreId = (game: IgdbGame) => {
+  for (const { url } of game.websites || []) {
+    if (!url) continue;
+    try {
+      const { hostname, pathname } = new URL(url);
+      if (hostname !== 'apps.apple.com' && hostname !== 'itunes.apple.com') continue;
+      const id = parsePositiveInteger(pathname.match(/\/app\/(?:[^/]+\/)?id(\d+)\/?$/)?.[1]);
+      if (id) return id;
+    } catch {
+      // Ignore malformed IGDB website links.
+    }
+  }
+  return undefined;
+};
+
 export const getSteamAppId = (game: IgdbGame) => {
   const externalId = game.external_games
     ?.find((externalGame) => externalGame.category === STEAM_EXTERNAL_GAME_CATEGORY)
@@ -811,6 +826,7 @@ const normalizeGame = (game: IgdbGame, hltbCompletion?: HltbCompletion | null, h
     genres: (game.genres || []).map((genre) => genre.name).filter(Boolean),
     website: game.websites?.find((site) => site.url)?.url || null,
     steam_app_id: getSteamAppId(game),
+    app_store_id: getAppStoreId(game),
     screenshots: screenshots.slice(0, 3),
     videos,
     source_url: slug ? `https://www.igdb.com/games/${slug}` : undefined,

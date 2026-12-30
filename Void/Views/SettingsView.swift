@@ -59,7 +59,23 @@ struct SettingsView: View {
                     Text("Names under the posters on your Playlist and History. Search always shows them.")
                 }
 
-                if store.enabledTypes.contains(.game) { ggDealsSection }
+                if store.enabledTypes.contains(.game) {
+                    Section {
+                        ForEach(GamePlatform.allCases, id: \.self) { platform in
+                            Toggle(platform.rawValue, isOn: Binding(
+                                get: { store.enabledPlatforms.contains(platform) },
+                                set: { enabled in
+                                    if enabled { store.enabledPlatforms.insert(platform) }
+                                    else { store.enabledPlatforms.remove(platform) }
+                                }))
+                        }
+                    } header: {
+                        Text("Game Platforms")
+                    } footer: {
+                        Text("Search and Trending show games on any selected platform. Saved games stay in your library. Deals requires Steam.")
+                    }
+                    if store.showsDeals { ggDealsSection }
+                }
 
                 Section {
                     Toggle("New Episodes and Releases", isOn: $notify)
@@ -127,7 +143,7 @@ struct SettingsView: View {
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                     Link("Privacy Policy", destination: URL(string: "https://void.tinyk.ing/privacy.html")!)
-                    Text("Movie and show data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch. Game data from IGDB and HowLongToBeat; Steam game prices from GG.deals.")
+                    Text("Movie and show data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch. Game data from IGDB, HowLongToBeat and the App Store. Steam game prices from GG.deals.")
                         .font(.footnote).foregroundStyle(Color.voidSilver)
                 }
             }

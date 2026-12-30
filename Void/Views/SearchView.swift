@@ -15,7 +15,11 @@ struct SearchView: View {
     @State private var message: String?
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var shown: [Media] { (trimmed.isEmpty ? trending : results).filter { store.enabledTypes.contains($0.mediaType) } }
+    private var shown: [Media] {
+        (trimmed.isEmpty ? trending : results).filter {
+            store.enabledTypes.contains($0.mediaType) && $0.matchesPlatforms(store.enabledPlatforms)
+        }
+    }
 
     var body: some View {
         MediaBrowser(selection: $selection, pushWhenCompact: true) { _ in
@@ -68,10 +72,11 @@ struct SearchView: View {
         let api = store.api
         let video = types.contains(.movie) || types.contains(.tv)
         async let titles = Self.load(video) { try await api.trending() }
-        async let games = Self.load(types.contains(.game)) { try await api.trendingGames() }
+        let wantsGames = types.contains(.game) && !store.enabledPlatforms.isEmpty
+        async let games = Self.load(wantsGames) { try await api.trendingGames() }
         async let movies = Self.load(types.contains(.movie)) { try await api.upcoming(.movie) }
         async let shows = Self.load(types.contains(.tv)) { try await api.upcoming(.tv) }
-        async let upcomingGames = Self.load(types.contains(.game)) { try await api.upcomingGames() }
+        async let upcomingGames = Self.load(wantsGames) { try await api.upcomingGames() }
         trending = LibraryRules.mixTrending(titles: await titles, games: await games, upcomingMovies: await movies,
                                             upcomingShows: await shows, upcomingGames: await upcomingGames)
     }
@@ -95,14 +100,14 @@ struct SearchView: View {
         defer { loading = false }
         let api = store.api
         let wantsVideo = store.enabledTypes.contains(.movie) || store.enabledTypes.contains(.tv)
-        let wantsGames = store.enabledTypes.contains(.game) && text.count >= 2
+        let wantsGames = store.enabledTypes.contains(.game) && !store.enabledPlatforms.isEmpty && text.count >= 2
         async let video: Result<[Media], Error> = wantsVideo ? Self.capture { try await api.search(text) } : .success([])
         async let games: Result<[Media], Error> = wantsGames ? Self.capture { try await api.searchGames(text) } : .success([])
         let (videoResult, gameResult) = await (video, games)
         guard !Task.isCancelled else { return }
         let found = ((try? videoResult.get()) ?? []) + ((try? gameResult.get()) ?? [])
         results = LibraryRules.rankSearchResults(found, query: text)
-        if found.isEmpty {
+        if shown.isEmpty {
             if case .failure(let error) = videoResult { message = error.localizedDescription }
             else if case .failure(let error) = gameResult { message = error.localizedDescription }
             else { message = "Nothing found for “\(text)”." }

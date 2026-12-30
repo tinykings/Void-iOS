@@ -21,6 +21,11 @@ final class LibraryStore: ObservableObject {
     @Published var enabledTypes: Set<MediaType> {
         didSet { UserDefaults.standard.set(enabledTypes.map(\.rawValue), forKey: Self.enabledTypesKey) }
     }
+    @Published var enabledPlatforms: Set<GamePlatform> {
+        didSet { UserDefaults.standard.set(enabledPlatforms.map(\.rawValue), forKey: Self.platformsKey) }
+    }
+    var showsDeals: Bool { enabledTypes.contains(.game) && enabledPlatforms.contains(.steam) }
+
     // Providers per item, for Stream, kept for this session.
     @Published private(set) var providers: [String: [WatchProvider]] = [:]
     // The user's own GG.deals key, if they added one in Settings.
@@ -53,6 +58,7 @@ final class LibraryStore: ObservableObject {
     }
 
     private var forward: AnyCancellable?
+    private static let platformsKey = "enabledGamePlatforms"
     private static let enabledTypesKey = "enabledMediaTypes"
     private static let cacheURL = URL.cachesDirectory.appending(path: "metadata.json")
 
@@ -60,6 +66,8 @@ final class LibraryStore: ObservableObject {
         let base = (Bundle.main.object(forInfoDictionaryKey: "VoidAPIBaseURL") as? String)
             .flatMap { $0.hasPrefix("https://") ? URL(string: $0) : nil }
         api = VoidAPI(baseURL: base)
+        let platforms = UserDefaults.standard.stringArray(forKey: Self.platformsKey)
+        enabledPlatforms = Set(platforms?.compactMap(GamePlatform.init(rawValue:)) ?? GamePlatform.allCases)
         let stored = UserDefaults.standard.stringArray(forKey: Self.enabledTypesKey)
         let types = Set((stored ?? MediaType.allCases.map(\.rawValue)).compactMap(MediaType.init(rawValue:)))
         enabledTypes = types.isEmpty ? Set(MediaType.allCases) : types

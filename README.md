@@ -16,6 +16,10 @@ An iPhone app with a companion website, synced through your private iCloud.
   (Steam games only).
 - **Search** movies and shows (TMDB) and games (IGDB) together; details with cast,
   seasons, trailers, streaming services, How Long to Beat and Steam game prices.
+- **Game Platforms (iPhone).** Filter Search and Trending by Steam, Nintendo Switch,
+  PlayStation 5, Xbox and iOS. Preferences stay on the device. For iOS games the app
+  looks up the US App Store listing by ID or a unique exact title match and shows
+  the developer, link and price when available.
 - **iCloud sync** between devices and with [void] on the web (`web/`), where you sign in
   with your Apple Account.
 

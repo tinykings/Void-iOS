@@ -170,6 +170,20 @@ struct VoidAPI: Sendable {
         try await get("api/games/\(id)", as: Media.self, mediaType: .game)
     }
 
+    // Apple's public software catalog. Use the same US storefront as Steam prices.
+    func appStoreGame(for query: AppStoreQuery) async throws -> AppStoreGame? {
+        let apple = VoidAPI(baseURL: URL(string: "https://itunes.apple.com"), session: session)
+        let page: Page<AppStoreGame>
+        switch query {
+        case .lookup(let id):
+            page = try await apple.get("lookup", ["country": "us", "id": String(id)], as: Page<AppStoreGame>.self)
+        case .search(let title):
+            page = try await apple.get("search", ["country": "us", "entity": "software", "limit": "15",
+                                                  "term": title], as: Page<AppStoreGame>.self)
+        }
+        return AppStoreGame.match(page.results.compactMap(\.value), for: query)
+    }
+
     func steamPrice(_ appID: Int) async throws -> GamePrice? {
         try await get("api/prices/steam/\(appID)", ["region": "us"], as: GamePrice?.self)
     }

@@ -10,6 +10,7 @@ struct DetailsView: View {
     @State private var cast: [CastMember] = []
     @State private var providers: [WatchProvider]?
     @State private var contentRating: String?
+    @State private var appStoreGame: AppStoreGame?
     @State private var price: GamePrice?
     @State private var priceError: String?
     @State private var failed = false
@@ -18,6 +19,9 @@ struct DetailsView: View {
 
     private var shown: Media { media ?? store.cachedMedia(seed.key) ?? seed }
     private var item: SyncedItem? { store.item(seed.key) }
+    private var appStoreQuery: AppStoreQuery? {
+        store.enabledPlatforms.contains(.iOS) ? AppStoreQuery(shown) : nil
+    }
     private var isGame: Bool { seed.mediaType == .game }
 
     var body: some View {
@@ -41,7 +45,12 @@ struct DetailsView: View {
                         Button("Try Again") { Task { await load() } }.font(.footnote.weight(.semibold))
                     }
                 }
-                if isGame { bestPrice }
+                if isGame {
+                    if store.enabledPlatforms.contains(.steam) { bestPrice }
+                    if store.enabledPlatforms.contains(.iOS), let appStoreGame {
+                        appStoreListing(appStoreGame)
+                    }
+                }
                 if !shown.overview.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         if let tagline = shown.tagline { Text(tagline).font(.subheadline.italic()).foregroundStyle(Color.voidSilver) }
@@ -54,7 +63,7 @@ struct DetailsView: View {
                 castRow
                 if shown.mediaType == .tv && !shown.seasons.isEmpty { seasons }
                 screenshots
-                Text(isGame ? "Game data from IGDB and HowLongToBeat; Steam game prices from GG.deals." : "Data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch.")
+                Text(isGame ? "Game data from IGDB, HowLongToBeat and the App Store. Steam game prices from GG.deals." : "Data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch.")
                     .font(.caption2).foregroundStyle(Color.voidSilver.opacity(0.7))
             }
             .padding(16)
@@ -66,6 +75,12 @@ struct DetailsView: View {
         .toolbar { ToolbarItem(placement: .principal) { Text("").accessibilityHidden(true) } }
         .voidScreen()
         .task(id: seed.key) { await load() }
+        .task(id: appStoreQuery) {
+            appStoreGame = nil
+            guard let appStoreQuery else { return }
+            let listing = try? await store.api.appStoreGame(for: appStoreQuery)
+            if !Task.isCancelled { appStoreGame = listing }
+        }
     }
 
     @MainActor private func load() async {
@@ -82,7 +97,7 @@ struct DetailsView: View {
             failed = true
         }
         if isGame {
-            if let appID = LibraryRules.steamAppID(shown) {
+            if store.enabledPlatforms.contains(.steam), let appID = LibraryRules.steamAppID(shown) {
                 do {
                     price = try await store.prices.steamPrice(appID)
                     priceError = nil
@@ -124,8 +139,9 @@ struct DetailsView: View {
                 // Where it streams (or a game's platforms), with the pin at the right.
                 HStack(alignment: .center, spacing: 8) {
                     if isGame {
-                        if !shown.platforms.isEmpty {
-                            Text(shown.platforms.joined(separator: ", ")).font(.footnote).foregroundStyle(Color.voidSilver)
+                        let platforms = shown.gamePlatforms.filter(store.enabledPlatforms.contains)
+                        if !platforms.isEmpty {
+                            Text(platforms.map(\.rawValue).joined(separator: ", ")).font(.footnote).foregroundStyle(Color.voidSilver)
                         }
                     } else {
                         streaming
@@ -270,10 +286,31 @@ struct DetailsView: View {
         }
     }
 
+    private func appStoreListing(_ game: AppStoreGame) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle("App Store · US")
+            Link(destination: game.url) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(game.trackName).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        if let developer = game.artistName {
+                            Text(developer).font(.footnote).foregroundStyle(Color.voidSilver)
+                        }
+                    }
+                    Spacer()
+                    Text(game.formattedPrice ?? "View").font(.headline).foregroundStyle(Color.voidCyan)
+                    Image(systemName: "arrow.up.right")
+                }
+                .padding(12)
+                .background(Color.voidSurface, in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+
     @ViewBuilder private var bestPrice: some View {
         if let price, let formatted = LibraryRules.formatPrice(price), let url = URL(string: price.url), url.scheme == "https" {
             VStack(alignment: .leading, spacing: 8) {
-                sectionTitle("Best price")
+                sectionTitle("Best Steam price")
                 Link(destination: url) {
                     HStack {
                         Text(formatted).font(.title3.weight(.bold)).foregroundStyle(Color.voidCyan)
@@ -288,7 +325,7 @@ struct DetailsView: View {
             }
         } else if let priceError {
             VStack(alignment: .leading, spacing: 8) {
-                sectionTitle("Best price")
+                sectionTitle("Best Steam price")
                 Text(priceError).font(.footnote).foregroundStyle(Color.voidSilver)
             }
         }

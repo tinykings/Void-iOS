@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getSteamAppId, normalizeGgDealsGamePrice } from './index';
+import { getAppStoreId, getSteamAppId, normalizeGgDealsGamePrice } from './index';
+
+test('App Store IDs come only from Apple app links', () => {
+  const read = (url: string) => getAppStoreId({ id: 1, websites: [{ url }] });
+  assert.equal(read('https://apps.apple.com/us/app/stardew-valley/id1406710800?uo=4'), 1406710800);
+  assert.equal(read('https://itunes.apple.com/app/id123/'), 123);
+  assert.equal(read('https://example.com/app/id123'), undefined);
+  assert.equal(read('https://apps.apple.com/us/developer/id123'), undefined);
+  assert.equal(read('invalid'), undefined);
+});
 
 test('getSteamAppId reads IGDB Steam external ID and website fallback', () => {
   assert.equal(getSteamAppId({ id: 1, external_games: [{ category: 1, uid: '1245620' }] }), 1245620);

@@ -312,6 +312,7 @@ struct Media: Codable, Hashable, Identifiable, Sendable {
     // Games, from the Worker.
     var platforms: [String] = []
     var steamAppId: Int?
+    var appStoreID: Int?
     var website: String?
     var sourceURL: String?
     var playtimeMain: Double?
@@ -338,7 +339,7 @@ struct Media: Codable, Hashable, Identifiable, Sendable {
              popularity, status, genres, runtime, episodeRunTime = "episode_run_time",
              numberOfSeasons = "number_of_seasons", numberOfEpisodes = "number_of_episodes", seasons,
              nextEpisodeToAir = "next_episode_to_air", videos, images, screenshots, platforms,
-             steamAppId = "steam_app_id", website, sourceURL = "source_url", playtimeMain = "playtime_main",
+             steamAppId = "steam_app_id", appStoreID = "app_store_id", website, sourceURL = "source_url", playtimeMain = "playtime_main",
              playtimeExtra = "playtime_extra", playtimeCompletionist = "playtime_completionist",
              hltbURL = "hltb_url"
     }
@@ -383,6 +384,7 @@ struct Media: Codable, Hashable, Identifiable, Sendable {
             ?? (c.lenient(Images.self, .images)?.backdrops ?? []).prefix(3).map(\.file_path)
         platforms = c.lenient([String].self, .platforms) ?? []
         steamAppId = c.lenient(Int.self, .steamAppId)
+        appStoreID = c.lenient(Int.self, .appStoreID)
         website = c.lenient(String.self, .website)
         sourceURL = c.lenient(String.self, .sourceURL)
         playtimeMain = c.lenient(Double.self, .playtimeMain)
@@ -415,6 +417,7 @@ struct Media: Codable, Hashable, Identifiable, Sendable {
         try c.encode(screenshots, forKey: .screenshots)
         try c.encode(platforms, forKey: .platforms)
         try c.encodeIfPresent(steamAppId, forKey: .steamAppId)
+        try c.encodeIfPresent(appStoreID, forKey: .appStoreID)
         try c.encodeIfPresent(website, forKey: .website)
         try c.encodeIfPresent(sourceURL, forKey: .sourceURL)
         try c.encodeIfPresent(playtimeMain, forKey: .playtimeMain)
