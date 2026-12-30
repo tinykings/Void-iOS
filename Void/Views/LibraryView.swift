@@ -36,6 +36,7 @@ struct LibraryView: View {
                         ForEach(items, id: \.key) { item in
                             let media = store.media(for: item)
                             PosterCard(item: item, media: media, showsUpcoming: list == .playlist,
+                                       singleLineTitle: isPlaylist && (showStreamingProviders || showGamePrices),
                                        showProviders: isPlaylist && showStreamingProviders && item.key.type != .game,
                                        showPrice: showsPrices && item.key.type == .game,
                                        steamPrice: showsSteam ? LibraryRules.steamAppID(media).flatMap { steamPrices[$0] } : nil)
@@ -94,6 +95,7 @@ struct PosterCard: View {
     let item: SyncedItem
     let media: Media
     var showsUpcoming = false
+    var singleLineTitle = false
     var showProviders = false
     var showPrice = false
     var steamPrice: GamePrice?
@@ -148,7 +150,7 @@ struct PosterCard: View {
                 if showTitles {
                     Text(media.title)
                         .font(.caption.weight(.semibold))
-                        .lineLimit(2)
+                        .lineLimit(singleLineTitle ? 1 : 2)
                         .foregroundStyle(.primary)
                 }
                 if showProviders && !providers.isEmpty {
