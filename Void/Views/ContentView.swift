@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var filter: MediaType?
     @State private var favoritesOnly = false
     @State private var special: Special?
+    @State private var hasHinge = false
     @State private var showSearch = false
     @State private var showSettings = false
     @State private var details: Media?
@@ -55,8 +56,11 @@ struct ContentView: View {
             .toolbar(.hidden, for: .navigationBar)
             .voidScreen()
         }
-        .sheet(isPresented: $showSearch) { SearchView() }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .detectHinge($hasHinge)
+        .sheet(isPresented: hasHinge ? .constant(false) : $showSearch) { SearchView() }
+        .sheet(isPresented: hasHinge ? .constant(false) : $showSettings) { SettingsView() }
+        .fullScreenCover(isPresented: hasHinge ? $showSearch : .constant(false)) { SearchView(fullScreen: true) }
+        .fullScreenCover(isPresented: hasHinge ? $showSettings : .constant(false)) { SettingsView() }
         .task { await openSearchIfEmpty() }
         .onChange(of: store.enabledTypes) { _, types in
             if special == .deals && !types.contains(.game) { special = nil }
@@ -78,6 +82,19 @@ struct ContentView: View {
         showSearch = true
     }
 
+}
+
+private extension View {
+    // Keep the same presentation across folds so an active search survives resizing.
+    @ViewBuilder func detectHinge(_ hasHinge: Binding<Bool>) -> some View {
+        if #available(iOS 27.1, *) {
+            onHingeChange(isEnabled: !hasHinge.wrappedValue) { _, context in
+                if context.hinge != nil { hasHinge.wrappedValue = true }
+            }
+        } else {
+            self
+        }
+    }
 }
 
 // Only footer inputs should rebuild the menu. Library metadata and sync progress

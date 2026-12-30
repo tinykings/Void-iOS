@@ -4,6 +4,8 @@ import SwiftUI
 // this week's trending movies, shows and games, with popular ones coming in the next
 // month mixed in (LibraryRules.mixTrending), as on the website's Trending tab.
 struct SearchView: View {
+    var fullScreen = false
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: LibraryStore
     @State private var selection: Media?
     @State private var query = ""
@@ -36,6 +38,13 @@ struct SearchView: View {
                 .padding(.bottom, 24)
             }
             .navigationTitle("Search")
+            .toolbar {
+                if fullScreen {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close search", systemImage: "xmark") { dismiss() }
+                    }
+                }
+            }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: store.enabledTypes.contains(.game) ? "Movies, shows and games" : "Movies and shows")
             .autocorrectionDisabled()
@@ -43,7 +52,7 @@ struct SearchView: View {
             .task(id: trimmed) { await search(trimmed) }
             .task { await loadTrending() }
         }
-        .presentationDragIndicator(.visible)
+        .presentationDragIndicator(fullScreen ? .hidden : .visible)
     }
 
     // Days until a trending title comes out, if it isn't out yet. Not for search results.
