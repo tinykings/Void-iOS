@@ -5,6 +5,10 @@ struct LibraryView: View {
     let list: ListState
     var filter: MediaType?
     var favoritesOnly = false
+    var extendedWidth: CGFloat?
+    private let sidePadding: CGFloat = 16
+    private let minimumWidth: CGFloat = 104
+    private let spacing: CGFloat = 10
     @EnvironmentObject private var store: LibraryStore
 
     private var title: String { favoritesOnly ? "Favorites" : list == .playlist ? "Playlist" : "History" }
@@ -15,13 +19,21 @@ struct LibraryView: View {
     }
 
     var body: some View {
+        let entries = items
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if items.isEmpty {
+                if entries.isEmpty {
                     emptyState
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10, alignment: .top)], spacing: 14) {
-                        ForEach(items, id: \.key) { item in
+                    let column = GridItem(.adaptive(minimum: minimumWidth), spacing: spacing, alignment: .top)
+                    // Leave the last cell of the first row for the clock and status icons.
+                    let statusIndex = extendedWidth.map {
+                        Int(($0 - 2 * sidePadding + spacing) / (minimumWidth + spacing)) - 1
+                    }
+                    let firstAfterStatus = statusIndex.flatMap { entries.indices.contains($0) ? entries[$0].key : nil }
+                    LazyVGrid(columns: [column], spacing: 14) {
+                        ForEach(entries, id: \.key) { item in
+                            if item.key == firstAfterStatus { Color.clear }
                             PosterCard(item: item, media: store.media(for: item), showsUpcoming: list == .playlist)
                         }
                     }
@@ -30,7 +42,7 @@ struct LibraryView: View {
                     Text(store.sync.status).font(.footnote).foregroundStyle(Color.voidSilver)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, sidePadding)
             .padding(.bottom, 24)
         }
         .refreshable { await store.refresh() }

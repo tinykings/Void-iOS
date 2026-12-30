@@ -17,12 +17,18 @@ struct ContentView: View {
 
     var body: some View {
         MediaBrowser(selection: $details) { geometry in
+            // Only the full-width library can use the space below Duo's status bar.
+            let extendGrid = hasHinge && special == nil && details == nil
+                && geometry.size.width >= 640 && geometry.safeAreaInsets.trailing > 0
             Group {
                 switch special {
                 case .recommendations: RecommendationsView()
                 case .stream: StreamView()
                 case .deals: DealsView()
-                case nil: LibraryView(list: favoritesOnly ? .history : list, filter: filter, favoritesOnly: favoritesOnly)
+                case nil:
+                    LibraryView(list: favoritesOnly ? .history : list, filter: filter,
+                                favoritesOnly: favoritesOnly,
+                                extendedWidth: extendGrid ? geometry.size.width + geometry.safeAreaInsets.trailing : nil)
                 }
             }
             .contentMargins(.top, topMargin(in: geometry), for: .scrollContent)
@@ -52,6 +58,7 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                     }
             }
+            .ignoresSafeArea(.container, edges: extendGrid ? .trailing : [])
             // The floating label over the footer names the view; the title only labels
             // the back button on pushed screens.
             .toolbar(.hidden, for: .navigationBar)
