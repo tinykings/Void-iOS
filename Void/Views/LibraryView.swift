@@ -17,19 +17,6 @@ struct LibraryView: View {
     private var showsPrices: Bool { showGamePrices && isPlaylist && !store.enabledPlatforms.isDisjoint(with: [.steam, .iOS]) }
     private var showsSteam: Bool { showsPrices && store.enabledPlatforms.contains(.steam) }
 
-    private var pricedGames: [SyncedItem] {
-        showsPrices ? items.filter { $0.key.type == .game } : []
-    }
-
-    // Wait for the initial metadata batch, then react to IDs learned later,
-    // including updates from Details while the grid stays on screen.
-    private var steamIDs: [Int] {
-        guard showsSteam else { return [] }
-        let games = pricedGames
-        guard preparedGames == LookupRequest(key: games.map(\.key), refreshID: refreshID) else { return [] }
-        return games.compactMap { LibraryRules.steamAppID(store.media(for: $0)) }.sorted()
-    }
-
     private var title: String { favoritesOnly ? "Favorites" : list == .playlist ? "Playlist" : "History" }
 
     private var items: [SyncedItem] {
@@ -38,6 +25,14 @@ struct LibraryView: View {
     }
 
     var body: some View {
+        // Share one sorted snapshot between the grid and both price tasks.
+        let items = self.items
+        let games = showsPrices ? items.filter { $0.key.type == .game } : []
+        let request = LookupRequest(key: games.map(\.key), refreshID: refreshID)
+        // Wait for metadata, then include IDs learned later from Details.
+        let ids = showsSteam && preparedGames == request
+            ? games.compactMap { LibraryRules.steamAppID(store.media(for: $0)) }.sorted()
+            : [Int]()
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if items.isEmpty {
@@ -61,14 +56,11 @@ struct LibraryView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .task(id: LookupRequest(key: pricedGames.map(\.key), refreshID: refreshID)) {
-            let games = pricedGames
-            let request = LookupRequest(key: games.map(\.key), refreshID: refreshID)
+        .task(id: request) {
             await store.fillMissingGameDetails(games)
             if !Task.isCancelled { preparedGames = request }
         }
-        .task(id: LookupRequest(key: steamIDs, refreshID: refreshID)) {
-            let ids = steamIDs
+        .task(id: LookupRequest(key: ids, refreshID: refreshID)) {
             guard !ids.isEmpty else { return }
             let prices = store.prices
             let found: [GamePrice]
@@ -123,10 +115,6 @@ struct PosterCard: View {
     @State private var listing: AppStoreGame?
 
     private var query: AppStoreQuery? { showPrice && store.enabledPlatforms.contains(.iOS) ? AppStoreQuery(media) : nil }
-    private var price: String? {
-        showPrice ? LibraryRules.playlistPrice(steam: steamPrice, apple: query == nil ? nil : listing) : nil
-    }
-
     @EnvironmentObject private var store: LibraryStore
     @AppStorage(DisplaySettings.showTitlesKey) private var showTitles = DisplaySettings.showTitlesDefault
 
@@ -150,6 +138,9 @@ struct PosterCard: View {
     }
 
     var body: some View {
+        let query = self.query
+        let price = showPrice ? LibraryRules.playlistPrice(steam: steamPrice, apple: query == nil ? nil : listing) : nil
+        let badge = self.badge
         MediaLink(media: media) {
             VStack(alignment: .leading, spacing: 6) {
                 PosterImage(path: media.posterPath ?? item.image, saved: true)
@@ -173,17 +164,19 @@ struct PosterCard: View {
                         .lineLimit(singleLineTitle ? 1 : 2)
                         .foregroundStyle(.primary)
                 }
-                if showProviders && !providers.isEmpty {
+                // Keep lazy grid rows stable while lookups finish, including empty results.
+                if showProviders {
                     HStack(spacing: 5) {
                         ForEach(providers) { ProviderLogo(provider: $0, size: 22) }
                     }
+                    .frame(height: 22)
                     .id(refreshID)
-                }
-                if let price {
-                    Text(price)
+                } else if showPrice {
+                    Text(price ?? " ")
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(Color.voidCyan)
                         .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(minHeight: 22)
                 }
             }
         }
